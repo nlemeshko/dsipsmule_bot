@@ -180,6 +180,9 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(signature),64)
         payload=json.loads(base64.urlsafe_b64decode(encoded+"="*(-len(encoded)%4)))
         self.assertEqual(payload["id"],"773")
-        self.assertEqual(payload["username"],"tg_773")
+        self.assertEqual(payload["username"], "")
+        encoded, _, _ = assertion(SECRET, dict(user, username="player_773"), now//1000, now_ms=now)
+        payload = json.loads(base64.urlsafe_b64decode(encoded+"="*(-len(encoded)%4)))
+        self.assertEqual(payload["username"], "player_773")
         with self.assertRaises(web.HTTPUnauthorized):
             assertion(SECRET,user,now//1000-3601,now_ms=now)

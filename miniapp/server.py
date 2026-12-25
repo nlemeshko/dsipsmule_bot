@@ -25,6 +25,13 @@ ARTWORK = STATIC.parent.parent / "images"
 ARTWORK_NAMES = {"anon.png", "ask.png", "casino.png", "hall.png", "halllist.png", "help.png",
                  "piar.png", "pole.png", "prediction.png", "rate.png",
                  "sing.png", "vote.png"}
+# Same-origin, versioned card images for every catalog activity. Keep the
+# original Telegram message images above and whitelist only declared assets.
+ARTWORK_NAMES.update(f"activity-{name}.webp" for name in (
+    "anon", "song", "rate", "day", "promo", "ask", "draw", "chat", "ded",
+    "guess", "mood", "prediction", "pole", "casino", "random", "cat", "meme",
+    "titles", "passport", "order", "halllist", "hall", "vote", "fallback",
+))
 MAX_UPLOAD = 20 * 1024 * 1024
 PRIMARY_CALLBACKS = {"button1", "button2", "button3", "button4", "button6"}
 
@@ -155,6 +162,11 @@ class MiniAppServer:
             response = web.json_response({"error": "Не удалось выполнить действие. Попробуйте позже."}, status=500)
         if not response.prepared:
             response.headers.update(security_headers())
+            # Explicitly versioned, publicly visible activity artwork is safe
+            # to cache independently of the private Mini App API.
+            if (request.path.startswith("/assets/activity-") and request.query.get("v") == "1"
+                    and response.status in (200, 206, 304)):
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
     def session(self, user_id):
@@ -192,7 +204,8 @@ class MiniAppServer:
         name = request.match_info["name"]
         if name not in ARTWORK_NAMES:
             raise web.HTTPNotFound()
-        return web.FileResponse(ARTWORK / name)
+        mime = "image/webp" if name.endswith(".webp") else "image/png"
+        return web.FileResponse(ARTWORK / name, headers={"Content-Type": mime})
 
     async def health(self, request):
         return web.json_response({"ok": True})

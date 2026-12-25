@@ -258,8 +258,26 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(name=name):
                 response = await self.client.get(f"/assets/{name}")
                 self.assertEqual(response.status, 200)
-                self.assertEqual(response.content_type, "image/png")
-                self.assertTrue((await response.read()).startswith(b"\x89PNG\r\n\x1a\n"))
+                content = await response.read()
+                if name.endswith(".webp"):
+                    self.assertEqual(response.content_type, "image/webp")
+                    self.assertEqual(content[:4], b"RIFF")
+                    self.assertEqual(content[8:12], b"WEBP")
+                    self.assertLess(len(content), 100 * 1024)
+                else:
+                    self.assertEqual(response.content_type, "image/png")
+                    self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
+        source = await (await self.client.get("/app.js?v=3")).text()
+        import re
+        names = set(re.findall(r'"(activity-[a-z]+\.webp)"', source))
+        expected = {name for name in ARTWORK_NAMES if name.endswith(".webp") and name != "activity-fallback.webp"}
+        self.assertEqual(names, expected)
+        self.assertEqual(len(names), 23)
+        for name in names | {"activity-fallback.webp"}:
+            response = await self.client.get(f"/assets/{name}?v=1")
+            self.assertEqual(response.status, 200)
+            self.assertIn("immutable", response.headers["Cache-Control"])
+        self.assertEqual((await self.client.get("/assets/activity-fake.webp?v=1")).status, 404)
         for name in [".env", "bot.py", "missing.png"]:
             self.assertEqual((await self.client.get(f"/assets/{name}")).status, 404)
 

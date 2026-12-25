@@ -7,8 +7,8 @@ const catalog = {
     ["anon","◈","Анонимка","Передай сообщение без имени.","button1","activity-anon.webp"],
     ["song","♫","Предложить песню","Трек, который должен услышать клуб.","button2","activity-song.webp"],
     ["rate","◎","Оценить трек","Честное мнение о твоём исполнении.","button3","activity-rate.webp"],
-    ["day","✦","Песня дня","Открой что-нибудь неожиданное.","button4"],
-    ["promo","↗","Промо","Дай своему треку больше слушателей.","button6"],
+    ["day","✦","Песня дня","Открой что-нибудь неожиданное.","button4","activity-day.webp"],
+    ["promo","↗","Промо","Дай своему треку больше слушателей.","button6","activity-promo.webp"],
     ["ask","✧","Спросить Ведьмака","Задай вопрос AI-персонажу.",null,"activity-ask.webp"],
     ["draw","✎","Нарисовать картинку","Опиши идею — нейросеть создаст изображение.",null,"activity-draw.webp"],
     ["chat","☏","Поговорить с ботом","Беседы, приветствия и немного настроения.",null,"activity-chat.webp"],
@@ -18,19 +18,19 @@ const catalog = {
     ["guess","♫","Угадай песню","Узнай название по эмодзи.",null,"activity-guess.webp"],
     ["mood","◐","Настроение Ведьмака","Выбери характер деда на час.",null,"activity-mood.webp"],
     ["prediction","✧","Предсказание","Что ждёт твой голос сегодня?",null,"activity-prediction.webp"],
-    ["pole","◎","Поле чудес","Буква за буквой — угадай слово."],
+    ["pole","◎","Поле чудес","Буква за буквой — угадай слово.",null,"activity-pole.webp"],
     ["casino","♢","Казино","Крути барабаны и лови удачу.",null,"activity-casino.webp"],
-    ["random","♪","Случайная песня","Музыкальная находка из Last.fm."],
+    ["random","♪","Случайная песня","Музыкальная находка из Last.fm.",null,"activity-random.webp"],
     ["cat","♧","Котик","Немного мурчания в твоём дне.",null,"activity-cat.webp"],
-    ["meme","☺","Мем","Серьёзность подождёт."],
+    ["meme","☺","Мем","Серьёзность подождёт.",null,"activity-meme.webp"],
   ],
   social: [
-    ["titles","♛","Титулы сообщества","Общие итоги голосований во всех чатах."],
-    ["passport","▤","Паспорт сквада","Один на всю жизнь. Дед подпись не меняет."],
-    ["order","✦","Твой орден","Постоянная награда за вокальные подвиги."],
-    ["halllist","♜","Зал славы и позора","Посмотри, о ком говорит клуб."],
-    ["hall","◇","Номинация","Кто заслужил место в истории?"],
-    ["vote","✓","Голосование","Поддержи своего номинанта."],
+    ["titles","♛","Титулы сообщества","Общие итоги голосований во всех чатах.",null,"activity-titles.webp"],
+    ["passport","▤","Паспорт сквада","Один на всю жизнь. Дед подпись не меняет.",null,"activity-passport.webp"],
+    ["order","✦","Твой орден","Постоянная награда за вокальные подвиги.",null,"activity-order.webp"],
+    ["halllist","♜","Зал славы и позора","Посмотри, о ком говорит клуб.",null,"activity-halllist.webp"],
+    ["hall","◇","Номинация","Кто заслужил место в истории?",null,"activity-hall.webp"],
+    ["vote","✓","Голосование","Поддержи своего номинанта.",null,"activity-vote.webp"],
   ],
 };
 const games = [
@@ -45,6 +45,8 @@ const inputCommands = {
   hall:["Имя номинанта","Никнейм участника"],
   vote:["Имя номинанта","Никнейм из зала славы или позора"],
 };
+const ART_FALLBACK="/assets/activity-fallback.webp?v=1";
+const artworkURL=file=>file?"/assets/"+file+"?v=1":ART_FALLBACK;
 const fallbackImages = {anon:"anon.png",song:"sing.png",rate:"rate.png",promo:"piar.png",ask:"ask.png",prediction:"prediction.png",pole:"pole.png",casino:"casino.png",halllist:"halllist.png",hall:"hall.png",vote:"vote.png",help:"help.png"};
 const allActivities=Object.values(catalog).flat();
 const activity=id=>allActivities.find(item=>item[0]===id);
@@ -94,13 +96,18 @@ async function mediaURL(key){
   }).catch(error=>{mediaJobs.delete(key);throw error;}));
   return mediaJobs.get(key);
 }
+function assignArtwork(image,source,fail){
+  const candidates=[...new Set([source,ART_FALLBACK])];let index=0;
+  image.onerror=()=>{index++;if(index<candidates.length){image.src=candidates[index];}else{image.onerror=null;fail?.();}};
+  image.src=candidates[0];
+}
 function renderFeatureImage(force=false){
   const image=$("feature-image"),art=current?.[5],filename=fallbackImages[current?.[0]];
-  const url=art?SITE+"/assets/"+art:filename?"/assets/"+filename:"";
+  const url=art?artworkURL(art):filename?"/assets/"+filename:"";
   const hasPhoto=(data.messages||[]).some(m=>m.kind==="photo"&&(m.media||m.url));
   image.hidden=!url||(hasPhoto&&!force);
-  if(url){image.src=url;image.alt=current?.[2]||"";image.onerror=()=>{image.hidden=true;};}
-  else image.removeAttribute("src");
+  if(url){image.alt=current?.[2]||"";image.decoding="async";assignArtwork(image,url,()=>{image.hidden=true;});}
+  else{image.onerror=null;image.removeAttribute("src");}
 }
 function renderMessages(){
   const messages=Array.isArray(data.messages)?data.messages:[];
@@ -262,7 +269,9 @@ async function openGame(game){
 }
 function activityCard(item){
   const card=node("button","activity-card");card.type="button";card.dataset.activity=item[0];
-  if(item[5]){card.classList.add("has-art");const image=node("img","activity-art");image.src=SITE+"/assets/"+item[5];image.alt="";image.loading="lazy";image.onerror=()=>{image.remove();card.classList.remove("has-art");};card.append(image);}
+  card.classList.add("has-art");
+  const image=node("img","activity-art");image.alt="";image.setAttribute("aria-hidden","true");image.loading="lazy";image.decoding="async";
+  assignArtwork(image,artworkURL(item[5]),()=>{image.remove();card.classList.remove("has-art");});card.append(image);
   card.append(node("span","card-icon",item[1]),node("span","card-arrow","↗"),node("strong","",item[2]),node("small","",item[3]));
   card.addEventListener("click",()=>void openItem(item));return card;
 }

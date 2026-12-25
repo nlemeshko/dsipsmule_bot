@@ -85,7 +85,7 @@ def assertion(secret: str, user: dict, auth_date: int, *, now_ms: int | None = N
     name = name.encode("utf-16-le")[:160].decode("utf-16-le", errors="ignore").strip()
     username = str(user.get("username", "") or "")
     if not re.fullmatch(r"[A-Za-z0-9_]{1,64}", username):
-        username = f"tg_{user['id']}"
+        username = ""
     payload = {"v": 1, "id": str(user["id"]), "name": name or "Игрок Telegram", "username": username,
                "issuedAt": now_ms, "expiresAt": expires, "nonce": secrets.token_urlsafe(32)}
     encoded = base64.urlsafe_b64encode(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()).rstrip(b"=").decode("ascii")
