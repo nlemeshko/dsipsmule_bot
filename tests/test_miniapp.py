@@ -395,7 +395,9 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         html = await r.text()
         self.assertIn("Ведьмак", html)
         self.assertIn('href="https://dsipsmule.one"', html)
-        self.assertIn("Музыка.<br>Магия. Smule.", html)
+        self.assertIn("Поющий <em>ведьмак</em>", html)
+        self.assertIn('id="all-games"', html)
+        self.assertIn('id="game-workspace"', html)
         self.assertNotIn("День благодарения", html)
         for method in ("GET", "POST", "DELETE"):
             r = await self.client.request(method, "/api/thanksgiving", headers=self.headers)

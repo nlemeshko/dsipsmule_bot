@@ -11,7 +11,8 @@ Ingress настроен по конфигурации кластера: `ingres
 DNS домена должен указывать на ваш Nginx ingress-контроллер. Service и backend
 Ingress используют порт 8080; контейнер слушает этот же порт.
 
-Для фото и аудио задан `proxy-body-size: 21m`, для ответов AI —
+Для фото и аудио задан `proxy-body-size: 26m` (обычные вложения до 20 МБ,
+песни для Испытания барда до 24 МБ), для ответов AI —
 `proxy-read-timeout: 180` и `proxy-send-timeout: 180`.
 Readiness проверяет `/healthz`. Переменные `MINI_APP_*` берутся из `env` в values,
 а `existingSecret.keys` может переопределить их. Токен и ключи API берутся из Secret `env`.

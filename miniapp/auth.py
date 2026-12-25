@@ -16,7 +16,7 @@ def miniapp_url(value: str) -> str:
     return value
 
 
-def validate_init_data(raw: str, token: str, max_age: int = 3600, now: float | None = None) -> dict:
+def validate_init_data(raw: str, token: str, max_age: int = 3600, now: float | None = None, *, with_auth_date: bool = False):
     if not raw or len(raw) > 16384:
         raise ValueError("Откройте приложение через Telegram")
     pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=True)
@@ -38,4 +38,4 @@ def validate_init_data(raw: str, token: str, max_age: int = 3600, now: float | N
         raise ValueError("Нет пользователя Telegram")
     if not isinstance(user.get("first_name"), str):
         raise ValueError("Некорректный пользователь Telegram")
-    return user
+    return (user, int(fields["auth_date"])) if with_auth_date else user

@@ -17,6 +17,7 @@ from miniapp.auth import validate_init_data
 from miniapp.bridge import AppBot, AppContext, make_update
 from miniapp.locks import user_lock
 from miniapp import site
+from miniapp.games import GamesBridge, ASSETS as GAME_ASSETS, GAME_MAX_UPLOAD, MAX_JSON, security_headers
 
 logger = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
@@ -108,10 +109,15 @@ class MiniAppServer:
         self.media = MediaStore()
         self.commands = command_handlers()
         self.runner = None
-        self.app = web.Application(client_max_size=MAX_UPLOAD + 65536, middlewares=[self.guard])
+        self.games = GamesBridge()
+        self.app = web.Application(client_max_size=GAME_MAX_UPLOAD + 65536, middlewares=[self.guard])
         self.app.add_routes([
             web.get("/", self.index), web.get("/healthz", self.health),
+            *[web.get(path, self.index) for path in ("/games", "/games/bard", "/games/grimoire", "/games/signs", "/games/alchemy")],
             web.get("/api/bootstrap", self.bootstrap), web.post("/api/action", self.action),
+            web.post("/api/game-session", self.games.establish),
+            web.route("*", "/api/games/{tail:.*}", self.games.proxy),
+            *[web.get(path, self.games.proxy) for path in GAME_ASSETS],
             web.post("/api/upload", self.upload), web.get("/api/media/{key}", self.media_response),
             web.get("/app.js", self.static), web.get("/styles.css", self.static),
             web.get("/assets/{name}", self.artwork),
@@ -119,16 +125,24 @@ class MiniAppServer:
             web.post("/site-api/upload", self.upload), web.get("/site-api/media/{key}", self.media_response),
             web.get("/site-api/community", site.community), web.post("/site-api/vote/{token}", site.vote),
         ])
+        self.app.on_cleanup.append(self.cleanup_games)
+
+    async def cleanup_games(self, app):
+        await self.games.close()
 
     @web.middleware
     async def guard(self, request, handler):
         try:
             if request.path.startswith("/site-api/"):
                 request["user"] = site.website_user(request)
+            elif request.path.startswith("/api/games/") or request.path in GAME_ASSETS:
+                # Game modules cannot attach Telegram headers to dynamic imports;
+                # the narrow proxy independently authenticates its server-side cookie.
+                pass
             elif request.path.startswith("/api/"):
-                request["user"] = validate_init_data(
+                request["user"], request["telegram_auth_date"] = validate_init_data(
                     request.headers.get("X-Telegram-Init-Data", ""), self.token,
-                    max_age=int(os.getenv("MINI_APP_AUTH_MAX_AGE", "3600")),
+                    max_age=int(os.getenv("MINI_APP_AUTH_MAX_AGE", "3600")), with_auth_date=True,
                 )
             response = await handler(request)
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
@@ -139,14 +153,8 @@ class MiniAppServer:
         except Exception:
             logger.exception("Mini App request failed: %s", request.path)
             response = web.json_response({"error": "Не удалось выполнить действие. Попробуйте позже."}, status=500)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; "
-            "img-src 'self' https: blob:; media-src 'self' https: blob:; connect-src 'self'; "
-            "object-src 'none'; base-uri 'self'; form-action 'self'"
-        )
+        if not response.prepared:
+            response.headers.update(security_headers())
         return response
 
     def session(self, user_id):
@@ -200,7 +208,9 @@ class MiniAppServer:
         return web.Response(body=content, content_type=mime)
 
     async def action(self, request):
-        body = await request.json()
+        if request.content_length is not None and request.content_length > MAX_JSON:
+            raise web.HTTPRequestEntityTooLarge(max_size=MAX_JSON, actual_size=request.content_length)
+        body = json.loads(await GamesBridge.read_body(request, MAX_JSON))
         if not isinstance(body, dict):
             raise ValueError("Ожидается объект действия")
         return await self.execute(request["user"], body)
