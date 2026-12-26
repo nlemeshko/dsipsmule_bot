@@ -161,3 +161,134 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
  .activity-card{padding:10px;min-height:111px}.activity-card strong{font-size:18px}.game-card-copy strong{font-size:21px}.game-card-copy p{font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* Mini App shell interactions: short, one-shot motion only. None of these
+   transitions run on the canvas, gameplay surfaces or the game clock. */
+:root{
+  --ui-fast:150ms;--ui-enter:190ms;--ui-ease:cubic-bezier(.2,.75,.3,1);
+  --safe-top:max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px));
+  --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));
+  --safe-left:max(env(safe-area-inset-left,0px),var(--tg-safe-area-inset-left,0px),var(--tg-content-safe-area-inset-left,0px));
+  --safe-right:max(env(safe-area-inset-right,0px),var(--tg-safe-area-inset-right,0px),var(--tg-content-safe-area-inset-right,0px));
+}
+.shell{padding-top:calc(14px + var(--safe-top));padding-bottom:calc(102px + var(--safe-bottom));min-height:min(100dvh,var(--tg-viewport-stable-height,100dvh))}
+.shell.is-game{padding-bottom:calc(18px + var(--safe-bottom))}
+.bottom-nav{padding-bottom:calc(9px + var(--safe-bottom));padding-left:calc(7px + var(--safe-left));padding-right:calc(7px + var(--safe-right))}
+.account-meta{display:grid;justify-items:end;gap:3px;min-width:0;max-width:clamp(66px,28vw,155px)}
+.account-name{display:block;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e9eccf;font:600 11px/1.25 var(--mono);letter-spacing:-.02em}
+.account-status{display:block;max-width:100%;font-size:9px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.profile-ready .avatar{animation:mini-profile-in var(--ui-enter) var(--ui-ease) backwards}
+.profile-ready .account-name{animation:mini-profile-in var(--ui-enter) var(--ui-ease) 20ms backwards}
+.profile-ready .account-status{animation:mini-profile-in var(--ui-enter) var(--ui-ease) 35ms backwards}
+@keyframes mini-profile-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mini-card-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.screen.is-entering:not(#game-workspace)>header,
+.screen.is-entering#workspace>.workspace-heading,
+.screen.is-entering#workspace>.description,
+.screen.is-entering .activity-card:nth-child(-n+6),
+.screen.is-entering .game-card:nth-child(-n+4),
+.screen.is-entering .site-link:nth-child(-n+4){animation:mini-card-in var(--ui-enter) var(--ui-ease) backwards}
+.screen.is-entering .activity-card:nth-child(2),.screen.is-entering .game-card:nth-child(2),.screen.is-entering .site-link:nth-child(2){animation-delay:12ms}
+.screen.is-entering .activity-card:nth-child(3),.screen.is-entering .game-card:nth-child(3),.screen.is-entering .site-link:nth-child(3){animation-delay:24ms}
+.screen.is-entering .activity-card:nth-child(4),.screen.is-entering .game-card:nth-child(4),.screen.is-entering .site-link:nth-child(4){animation-delay:36ms}
+.screen.is-entering .activity-card:nth-child(5){animation-delay:46ms}
+.screen.is-entering .activity-card:nth-child(6){animation-delay:54ms}
+.activity-card,.game-card,.site-link,.help-link,.resume-card,.primary,.outline,.bottom-nav button,.text-link,.back,.reset,.message-buttons button,.quick-replies button{touch-action:manipulation}
+.activity-card,.game-card,.site-link,.help-link,.resume-card{transition:transform var(--ui-fast) var(--ui-ease)}
+.activity-card:active:not(:disabled),.game-card:active:not(:disabled),.site-link:active,.help-link:active:not(:disabled),.resume-card:active:not(:disabled){transform:scale(.985)}
+.bottom-nav button{position:relative;min-height:48px;transition:color var(--ui-fast),background var(--ui-fast),border-color var(--ui-fast)}
+.bottom-nav button[aria-current=page]::before{content:"";position:absolute;top:2px;width:24px;height:2px;border-radius:4px;background:var(--acid);animation:mini-nav-in var(--ui-fast) var(--ui-ease) backwards}
+@keyframes mini-nav-in{from{opacity:0;transform:scaleX(.35)}to{opacity:1;transform:scaleX(1)}}
+.bottom-nav button:active:not(:disabled){transform:scale(.97)}
+.back{width:44px;height:44px;min-width:44px;min-height:44px}
+.primary,.outline,.text-link,.reset,.message-buttons button,.quick-replies button{min-height:44px}
+.text-link{display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px}
+.reset{padding:8px 15px}
+.file-label{min-height:44px;align-content:center}
+#file,#command-form textarea,#composer textarea,#command-form select,#composer select{font-size:16px}
+#command-form select,#composer select{min-height:44px}
+#command-form textarea,#composer textarea{scroll-margin-bottom:20px;scroll-margin-top:12px}
+#workspace .workspace-notice{margin:10px 0 12px}
+#workspace[aria-busy=true] .busy{animation:mini-card-in var(--ui-enter) var(--ui-ease) backwards}
+.busy span{animation:none}
+.game-status.is-loading{align-content:center}
+.game-loading-bars{display:grid;gap:7px;justify-items:center;width:min(100%,210px);animation:mini-profile-in var(--ui-enter) var(--ui-ease) backwards}
+.game-loading-bars i{width:100%;height:8px;border-radius:4px;background:#9a8a5339}
+.game-loading-bars i:nth-child(2){width:82%}.game-loading-bars i:nth-child(3){width:61%}
+.game-hint{margin:6px 0}
+.exit-game-dialog{width:min(350px,calc(100% - 30px));max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 20px);overflow:auto;padding:20px;border:1px solid #bda16a79;border-radius:10px;background:#22251f;color:var(--ink);box-shadow:0 14px 40px #0008}
+.exit-game-dialog::backdrop{background:#070b07b9}
+.exit-game-dialog h2{font-size:29px;line-height:1.05;margin:7px 0 10px}
+.exit-game-dialog .description{margin-bottom:17px}
+.exit-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.game-scene-alchemy .scene-runes{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;transform:rotate(4deg)}
+.game-scene-alchemy .scene-runes b{font-size:13px;aspect-ratio:1.3;color:#eac17a;background:#51422b;border-color:#dbb87588}
+.game-scene-alchemy .scene-runes b:nth-child(n+5):nth-child(-n+8){color:#d8efcc;background:#3b6344;border-color:#8ab87488}
+.game-scene-alchemy .scene-runes b:nth-child(n+9):nth-child(-n+12){color:#bfe6ef;background:#35505d;border-color:#8cc5d688}
+.game-scene-alchemy .scene-runes b:nth-child(n+13){color:#e6c4fb;background:#523f68;border-color:#b18bd688}
+@media(hover:hover) and (pointer:fine){
+  .activity-card:hover:not(:disabled),.game-card:hover:not(:disabled),.site-link:hover,.help-link:hover:not(:disabled),.resume-card:hover:not(:disabled){transform:translateY(-2px)}
+}
+@media(max-width:600px){
+  html{scroll-padding-top:calc(9px + var(--safe-top));scroll-padding-bottom:calc(87px + var(--safe-bottom))}
+  html:has(.shell.is-game),html:has(.shell.keyboard-open){scroll-padding-bottom:calc(8px + var(--safe-bottom))}
+  body{background-attachment:scroll}
+  .shell{padding-left:calc(12px + var(--safe-left));padding-right:calc(12px + var(--safe-right))}
+  .topbar{margin-bottom:14px;gap:7px}
+  .account-status{font-size:8px}
+  .shell.keyboard-open{padding-bottom:calc(16px + var(--safe-bottom))}
+  .shell.keyboard-open .bottom-nav{display:none!important}
+  .shell.is-game{padding-top:calc(6px + var(--safe-top));padding-bottom:calc(14px + var(--safe-bottom))}
+  .shell.is-game>.topbar{display:none}
+  .game-toolbar{gap:8px;margin-bottom:4px;min-height:44px}
+  #game-workspace #main .grimoire-shell,#game-workspace #main .alchemy-shell{padding-top:2px}
+  #game-workspace #main .grimoire-hero{padding:7px 54px 7px 10px;min-height:46px;gap:5px}
+  #game-workspace #main .grimoire-emblem{display:none}
+  #game-workspace #main .grimoire-hero h1,#game-workspace #main .grimoire-head-copy p:not(.witch-kicker){display:none}
+  #game-workspace #main .grimoire-head-copy{padding:0}
+  #game-workspace #main .grimoire-hero .witch-kicker{font-size:9px;margin:0}
+  #game-workspace #main .grimoire-help{width:44px;height:44px;right:2px;top:1px;font-size:18px}
+  #game-workspace #main .grimoire-layout{margin-top:6px;gap:9px}
+  #game-workspace #main .grimoire-play{padding:7px 5px}
+  #game-workspace #main .grimoire-toolbar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:4px;padding-bottom:5px;margin-bottom:5px}
+  #game-workspace #main .grimoire-toolbar .witch-kicker{font-size:8px;margin:0 0 3px}
+  #game-workspace #main .grimoire-segment{padding:1px;gap:1px}
+  #game-workspace #main .grimoire-segment button{flex:1;min-width:0;min-height:44px;font-size:10px;padding:3px 2px;white-space:normal}
+  #game-workspace #main .grimoire-round-head{margin:2px auto 5px}
+  #game-workspace #main .grimoire-board,#game-workspace #main .grimoire-board.is-six{--tile:clamp(26px,9vw,44px);--gap:3px}
+  #game-workspace #main .grimoire-tile{font-size:clamp(19px,6vw,29px)}
+  #game-workspace #main .grimoire-message{min-height:23px;margin-top:3px;padding:3px 0}
+  #game-workspace #main .grimoire-keyboard{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:100%;max-width:440px}
+  #game-workspace #main .grimoire-keys{display:contents}
+  #game-workspace #main .grimoire-key{min-height:44px;max-width:none;width:100%;font-size:15px;padding:2px 0}
+  #game-workspace #main .grimoire-key-wide{max-width:none;grid-column:span 4;order:2;font-size:13px}
+  #game-workspace #main .grimoire-key-enter{order:1}
+  #game-workspace #main .grimoire-key-tip{margin:7px 0 0}
+  #game-workspace #main .alchemy-hero{min-height:0;padding:10px;gap:9px}
+  #game-workspace #main .alchemy-hero h1{font-size:35px;margin:4px 0 6px}
+  #game-workspace #main .alchemy-hero p:not(.alchemy-kicker){font-size:14px}
+  #game-workspace #main .alchemy-layout{margin-top:7px;gap:8px}
+  #game-workspace #main .alchemy-board-card{padding:9px 7px}
+  #game-workspace #main .alchemy-card-head{gap:5px}
+  #game-workspace #main .alchemy-card-head h2{font-size:24px;margin-top:3px}
+  #game-workspace #main .alchemy-message{min-height:30px;margin:7px 0;padding:6px 7px;font-size:10px}
+  #game-workspace #main .alchemy-instruments{gap:4px;margin-bottom:6px}
+  #game-workspace #main .alchemy-instruments>div{padding:6px 4px}
+  #game-workspace #main .alchemy-tile{min-height:58px}
+  #game-workspace #main .alchemy-actions{position:sticky;z-index:3;bottom:calc(3px + var(--safe-bottom));display:grid;gap:4px;margin:7px -2px 3px;padding:5px;border:1px solid #a8b38c40;border-radius:6px;background:#171d19}
+  #game-workspace #main .alchemy-buttons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);width:100%;gap:4px}
+  #game-workspace #main .alchemy-buttons button{min-height:44px;min-width:0;padding:3px 2px;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+  #game-workspace #main .alchemy-buttons .alchemy-primary{grid-column:auto}
+}
+@media(max-width:350px){
+ .topbar{gap:4px}.brand{gap:6px}.account{gap:5px}.account-meta{max-width:86px}
+ .account-status{display:block}.account-name{font-size:10px}.avatar{width:32px;height:32px}
+ #game-workspace #main .grimoire-board,#game-workspace #main .grimoire-board.is-six{--tile:27px}
+ #game-workspace #main .grimoire-key{font-size:13px}
+ #game-workspace #main .alchemy-tile{min-height:51px}
+}
+@media(prefers-reduced-motion:reduce){
+ .screen.is-entering *, .profile-ready *, .bottom-nav button[aria-current=page]::before,
+ .game-loading-bars,.busy{animation:none!important;transition:none!important}
+ .activity-card:active,.game-card:active,.bottom-nav button:active{transform:none!important}
+}

@@ -77,6 +77,12 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         r = await self.client.get("/")
         self.assertEqual(r.status, 200)
         self.assertIn("Content-Security-Policy", r.headers)
+        html = await r.text()
+        self.assertIn('/app.js?v=4', html)
+        self.assertIn('/styles.css?v=3', html)
+        self.assertIn('id="account-name"', html)
+        self.assertIn('id="workspace-notice"', html)
+        self.assertIn('id="exit-game-dialog"', html)
         for path in ["/api/bootstrap", "/api/media/unknown"]:
             r = await self.client.get(path)
             self.assertEqual(r.status, 401)
@@ -267,7 +273,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
                 else:
                     self.assertEqual(response.content_type, "image/png")
                     self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
-        source = await (await self.client.get("/app.js?v=3")).text()
+        source = await (await self.client.get("/app.js?v=4")).text()
         import re
         names = set(re.findall(r'"(activity-[a-z]+\.webp)"', source))
         expected = {name for name in ARTWORK_NAMES if name.endswith(".webp") and name != "activity-fallback.webp"}

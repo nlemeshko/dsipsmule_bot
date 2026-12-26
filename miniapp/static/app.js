@@ -37,7 +37,7 @@ const games = [
   {id:"bard",title:"Испытание барда",tag:"I · РИТМ",copy:"Попадай в музыкальные акценты четырьмя рунами.",meta:"3 сложности · лидерборд",module:"/bard-game.js?v=8",export:"renderBardGame",styles:["/bard-game.css?v=7"],scene:"bard"},
   {id:"grimoire",title:"Гримуар ведьмака",tag:"II · СЛОВА",copy:"Разгадай тайное слово за шесть попыток.",meta:"5/6 букв · слово дня",module:"/grimoire-game.js?v=2",export:"renderGrimoireGame",styles:["/grimoire-game.css?v=4"],scene:"grimoire"},
   {id:"signs",title:"Знаки ведьмака",tag:"III · ПАМЯТЬ",copy:"Запомни последовательность и повтори в такт.",meta:"4 знака · рекорды",module:"/signs-game.js?v=1",export:"renderSignsGame",styles:["/grimoire-game.css?v=4","/signs-game.css?v=1"],scene:"signs"},
-  {id:"alchemy",title:"Алхимия слов",tag:"IV · АЛХИМИЯ",copy:"Составляй слова из букв и раскрывай рецепты.",meta:"Слова · таблица лидеров",module:"/alchemy-game.js?v=2",export:"renderAlchemyGame",styles:["/grimoire-game.css?v=4","/alchemy-game.css?v=1"],scene:"alchemy"},
+  {id:"alchemy",title:"Алхимия слов",tag:"IV · АЛХИМИЯ",copy:"Найди связи между 16 словами и раскрой четыре рецепта.",meta:"4 группы · лидерборд",module:"/alchemy-game.js?v=2",export:"renderAlchemyGame",styles:["/grimoire-game.css?v=4","/alchemy-game.css?v=1"],scene:"alchemy"},
 ];
 const inputCommands = {
   ask:["О чём спросим Ведьмака?","Например: как перестать волноваться перед выступлением?"],
@@ -51,11 +51,42 @@ const fallbackImages = {anon:"anon.png",song:"sing.png",rate:"rate.png",promo:"p
 const allActivities=Object.values(catalog).flat();
 const activity=id=>allActivities.find(item=>item[0]===id);
 const sections=new Set(["home","activities","games","club"]);
-let screen="home",returnSection="activities",current=null,currentGame=null,data={messages:[]},pending=false,authenticated=false;
+let screen="",returnSection="activities",gameReturn="games",current=null,currentGame=null,data={messages:[]},pending=false,authenticated=false;
+let returnFocus=null,gameReturnFocus=null,exitAction=null,profileAnimated=false,viewportFrame=0,viewportBaseline=0;
+const sectionScroll=new Map(),motion=matchMedia("(prefers-reduced-motion: reduce)"),compact=matchMedia("(max-width: 600px)");
 let gameScope=null,gameGeneration=0,failedAction=null;
 const blobs=new Map(),mediaJobs=new Map(),styleJobs=new Map();
 
-function notice(text){$("notice").textContent=text||"";$("notice").hidden=!text;}
+function notice(text){
+  const target=screen==="workspace"?$("workspace-notice"):$("notice"),other=target===$("notice")?$("workspace-notice"):$("notice");
+  other.hidden=true;other.textContent="";target.textContent=text||"";target.hidden=!text;
+}
+function jump(top){window.scrollTo({top:Math.max(0,top),behavior:"instant"});}
+function scrollBehavior(){return motion.matches?"instant":"smooth";}
+function selectFeedback(){try{tg?.HapticFeedback?.selectionChanged?.();}catch{}}
+function isEditable(el){return Boolean(el?.matches?.("textarea,input:not([type=button]):not([type=submit]):not([type=file]):not([type=checkbox]):not([type=radio]),select,[contenteditable=true]"));}
+function syncViewport(){
+  viewportFrame=0;
+  const vv=window.visualViewport,focused=isEditable(document.activeElement)&&screen==="workspace";
+  const height=Math.min(vv?.height||innerHeight,Number(tg?.viewportHeight)||innerHeight);
+  if(!focused&&!$("app-shell").classList.contains("keyboard-open"))viewportBaseline=height;
+  else viewportBaseline=Math.max(viewportBaseline,Number(tg?.viewportStableHeight)||0,innerHeight,height);
+  const shrunk=viewportBaseline-height>100;
+  const keyboard=compact.matches&&(focused||($("app-shell").classList.contains("keyboard-open")&&shrunk&&screen==="workspace"));
+  $("app-shell").classList.toggle("keyboard-open",keyboard);
+  if(keyboard&&focused&&shrunk){
+    const rect=document.activeElement.getBoundingClientRect(),top=vv?.offsetTop||0,bottom=top+height;
+    if(rect.bottom>bottom-22||rect.top<top+9)document.activeElement.scrollIntoView({behavior:"instant",block:"nearest"});
+  }
+}
+function queueViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(syncViewport);}
+document.addEventListener("focusin",queueViewport);
+document.addEventListener("focusout",queueViewport);
+window.addEventListener("resize",queueViewport,{passive:true});
+window.visualViewport?.addEventListener("resize",queueViewport,{passive:true});
+window.addEventListener("orientationchange",()=>{viewportBaseline=0;queueViewport();},{passive:true});
+try{for(const event of ["viewportChanged","safeAreaChanged","contentSafeAreaChanged"])tg?.onEvent?.(event,queueViewport);}catch{}
+queueViewport();
 function theme(){
   document.documentElement.dataset.theme="dark";
   for(const [method,color] of [["setHeaderColor","#10110f"],["setBackgroundColor","#10110f"],["setBottomBarColor","#171916"]]){
@@ -156,35 +187,96 @@ function backButton(show){try{show?tg?.BackButton?.show():tg?.BackButton?.hide()
 function clearGame(){
   gameGeneration++;gameScope?.abort();gameScope=null;currentGame=null;
   $("main").className="";$("main").replaceChildren();$("main").hidden=true;
-  $("game-status").hidden=true;$("game-status").replaceChildren();
+  if($("exit-game-dialog").open)$("exit-game-dialog").close();exitAction=null;gameHint();
+  $("game-status").hidden=true;$("game-status").replaceChildren();$("game-status").removeAttribute("aria-busy");
 }
-function reveal(name){
-  for(const key of ["home","activities","games","club","workspace","game-workspace"])$(key).hidden=key!==name;
+function reveal(name,{focus=null}={}){
+  const old=screen,changed=old!==name;
+  if(changed&&sections.has(old))sectionScroll.set(old,window.scrollY);
+  for(const key of ["home","activities","games","club","workspace","game-workspace"]){
+    $(key).hidden=key!==name;
+    if(changed)$(key).classList.remove("is-entering");
+  }
   screen=name;$("app-shell").classList.toggle("is-game",name==="game-workspace");
   $("app-shell").classList.toggle("is-workspace",name==="workspace");
+  if(name!=="workspace")$("app-shell").classList.remove("keyboard-open");
   document.querySelector(".app-footer").hidden=name==="game-workspace";
   document.querySelector(".bottom-nav").hidden=name==="game-workspace";
-  const selected=sections.has(name)?name:name==="game-workspace"?"games":returnSection;
+  const selected=sections.has(name)?name:name==="game-workspace"?gameReturn:returnSection;
   document.querySelectorAll(".bottom-nav button").forEach(button=>{
     if(button.dataset.section===selected)button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
   });
   backButton(!sections.has(name)||name!=="home");
-  window.scrollTo({top:0,behavior:"instant"});
+  if(changed){
+    const top=sections.has(name)?sectionScroll.get(name)||0:0;
+    if(name!=="game-workspace"&&!motion.matches&&top<80)$(name).classList.add("is-entering");
+    jump(top);
+    requestAnimationFrame(()=>{if(screen===name&&focus?.isConnected&&!focus.closest("[hidden]")){focus.focus({preventScroll:true});jump(top);}});
+  }
+  queueViewport();
 }
-function showSection(section="home"){
+function showSection(section="home",focus=null){
   if(!sections.has(section))section="home";
   if(screen==="game-workspace")clearGame();
-  reveal(section);updateResume();
+  reveal(section,{focus});updateResume();
 }
-function goBack(){
-  if(screen==="game-workspace"){showSection("games");return;}
-  if(screen==="workspace"){showSection(returnSection);return;}
+let hintTimer;
+function gameHint(message=""){
+  clearTimeout(hintTimer);$("game-hint").textContent=message;$("game-hint").hidden=!message;
+  if(message)hintTimer=setTimeout(()=>{$("game-hint").hidden=true;},2200);
+}
+function activeTimedGame(){
+  if(currentGame?.id==="bard"){
+    if($("main").querySelector(".bard-in-arena"))return "bard";
+    const result=$("main").querySelector(".bard-results");
+    const save=result?.querySelector(".bard-result-save")?.textContent||"";
+    if(result&&!result.hidden){
+      if(save.startsWith("Проверяем"))return "saving";
+      if(save.startsWith("Результат не сохранён"))return "bard-unsaved";
+    }
+  }
+  if(currentGame?.id==="signs"){
+    const stage=$("main").querySelector(".signs-stage"),phase=stage?.dataset.phase;
+    if(stage&&!stage.hidden&&phase&&phase!=="lobby"&&phase!=="result")return phase==="checking"?"saving":"signs";
+  }
+  return null;
+}
+function requestGameExit(){
+  const type=activeTimedGame();
+  if(type==="saving"){gameHint("Сохраняем результат. Подожди немного.");return;}
+  if(!type){showSection(gameReturn,gameReturnFocus);return;}
+  const dialog=$("exit-game-dialog");
+  exitAction=type;
+  if(type==="bard"){
+    const root=$("main").querySelector(".bard-in-arena");
+    if(root?.querySelector('[data-action="resume"]')?.hidden)root.querySelector('[data-action="pause"]')?.click();
+    $("exit-game-title").textContent="Оставить испытание барда?";
+    $("exit-game-copy").textContent="Музыка на паузе. Если выйти, незавершённая попытка не попадёт в рекорды.";
+    $("exit-game-confirm").textContent="Выйти";
+  }else if(type==="bard-unsaved"){
+    $("exit-game-title").textContent="Выйти без сохранения результата?";
+    $("exit-game-copy").textContent="Пока рекорд не подтверждён. Останься, чтобы повторить сохранение, или выйди из испытания.";
+    $("exit-game-confirm").textContent="Выйти";
+  }else{
+    $("exit-game-title").textContent="Завершить знаки ведьмака?";
+    $("exit-game-copy").textContent="Пройденные раунды сохранятся. После завершения увидишь результат.";
+    $("exit-game-confirm").textContent="Завершить";
+  }
+  if(!dialog.open)dialog.showModal();
+}
+function goBack({native=false}={}){
+  const openDialogs=[...document.querySelectorAll("dialog[open]")];
+  if(openDialogs.length){openDialogs.at(-1).close();return;}
+  if(native&&screen==="workspace"&&isEditable(document.activeElement)){document.activeElement.blur();queueViewport();return;}
+  if(pending){notice("Подожди, ведьмак ещё выполняет контракт.");return;}
+  if(screen==="game-workspace"){requestGameExit();return;}
+  if(screen==="workspace"){showSection(returnSection,returnFocus);return;}
   showSection("home");
 }
-function showWorkspace(item,from=screen){
+function showWorkspace(item,from=screen,trigger=null){
   if(screen==="game-workspace")clearGame();
-  returnSection=sections.has(from)?from:returnSection;
+  if(sections.has(from)){returnSection=from;returnFocus=trigger||null;}
   current=item;reveal("workspace");
   $("workspace-title").textContent=item[2];$("workspace-description").textContent=item[3];
   const input=inputCommands[item[0]];
@@ -192,16 +284,16 @@ function showWorkspace(item,from=screen){
   $("category").hidden=!["hall","vote"].includes(item[0]);
   renderMessages();
 }
-async function openItem(item){
+async function openItem(item,trigger=null){
   if(pending)return;
   if(!authenticated){notice("Открой приложение через Telegram-бота, чтобы пользоваться активностями.");return;}
   data={...data,messages:[],state:null,playing:false,guessing:false};
-  $("message-text").value="";$("file").value="";notice("");showWorkspace(item);
+  $("message-text").value="";$("file").value="";notice("");showWorkspace(item,screen,trigger);
   if(!inputCommands[item[0]])await perform(item[4]?{action:"callback",callback:item[4]}:{action:"command",command:item[0]});
 }
 function resumeActivity(){
   if(!authenticated)return;
-  notice("");showWorkspace(["resume","",data.playing?"Поле чудес":data.guessing?"Угадай песню":"Продолжить контракт","Твой незавершённый контракт. Продолжи с текущего шага."]);
+  notice("");showWorkspace(["resume","",data.playing?"Поле чудес":data.guessing?"Угадай песню":"Продолжить контракт","Твой незавершённый контракт. Продолжи с текущего шага."],screen,$("resume"));
 }
 function requestId(){
   if(typeof crypto.randomUUID==="function")return crypto.randomUUID();
@@ -210,7 +302,7 @@ function requestId(){
 async function perform(body,file=null){
   if(pending)return false;
   if(!authenticated){notice("Открой приложение через Telegram-бота, чтобы пользоваться функциями.");return false;}
-  pending=true;$("busy").hidden=false;notice("");
+  pending=true;$("busy").hidden=false;$("workspace").setAttribute("aria-busy","true");notice("");
   const actionButtons=".screen:not(#game-workspace) button, .bottom-nav button";
   document.querySelectorAll(actionButtons).forEach(button=>button.disabled=true);
   const signature=JSON.stringify(body),id=failedAction?.signature===signature&&failedAction?.file===file?failedAction.id:requestId();
@@ -218,12 +310,12 @@ async function perform(body,file=null){
     let response;
     if(file){const form=new FormData();form.append("request_id",id);form.append("text",body.text||"");form.append("kind",body.kind);form.append("file",file);response=await api("/api/upload",{method:"POST",body:form});}
     else response=await api("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,request_id:id})});
-    data=await response.json();failedAction=null;renderMessages();$("messages").lastElementChild?.scrollIntoView({behavior:"smooth",block:"nearest"});haptic();return true;
+    data=await response.json();failedAction=null;renderMessages();if(!isEditable(document.activeElement))$("messages").lastElementChild?.scrollIntoView({behavior:scrollBehavior(),block:"nearest"});haptic();return true;
   }catch(error){
     if(!error.status)failedAction={signature,file,id};else failedAction=null;
     notice(error.message);haptic("error");return false;
   }finally{
-    pending=false;$("busy").hidden=true;document.querySelectorAll(actionButtons).forEach(button=>button.disabled=false);updateResume();
+    pending=false;$("busy").hidden=true;$("workspace").removeAttribute("aria-busy");document.querySelectorAll(actionButtons).forEach(button=>button.disabled=false);updateResume();
   }
 }
 // Same-origin module imports and API calls authenticate via the bot's opaque
@@ -243,13 +335,25 @@ function loadStyles(url){
 }
 function showGameStatus(message,game=null){
   const status=$("game-status");status.replaceChildren(node("p","",message));status.hidden=false;
+  status.classList.toggle("is-loading",!game);
+  status.setAttribute("aria-busy",String(!game));
   if(game){const retry=node("button","primary","Попробовать снова");retry.type="button";retry.addEventListener("click",()=>void openGame(game));status.append(retry);}
+  else{const placeholders=node("div","game-loading-bars");placeholders.setAttribute("aria-hidden","true");placeholders.append(node("i"),node("i"),node("i"));status.append(placeholders);}
 }
-async function openGame(game){
+function fitGameOnPhone(game){
+  if(!compact.matches||game.id!=="grimoire")return;
+  const keyboard=$("main").querySelector(".grimoire-keyboard"),board=$("main").querySelector(".grimoire-board");
+  if(!keyboard||keyboard.hidden||!board)return;
+  const vv=window.visualViewport,visible=vv?.height||innerHeight,rect=keyboard.getBoundingClientRect(),boardRect=board.getBoundingClientRect();
+  const bottom=Math.max(Number(tg?.contentSafeAreaInset?.bottom)||0,Number(tg?.safeAreaInset?.bottom)||0,14);
+  if(rect.bottom>visible-bottom&&rect.bottom-boardRect.top<visible-bottom-10)jump(window.scrollY+rect.bottom-visible+bottom);
+}
+async function openGame(game,trigger=null,from=screen){
   if(!game||pending)return;
   if(!authenticated){notice("Открой приложение через Telegram-бота, чтобы играть и сохранять рекорды.");return;}
+  if(sections.has(from)){gameReturn=from;gameReturnFocus=trigger||null;}
   clearGame();const generation=++gameGeneration;currentGame=game;gameScope=new AbortController();const scope=gameScope;
-  notice("");$("game-title").textContent=game.title;reveal("game-workspace");showGameStatus("Открываем испытание…");
+  notice("");$("game-title").textContent=game.title;reveal("game-workspace");jump(0);showGameStatus("Открываем испытание…");
   try{
     await ensureGameSession();
     if(scope.signal.aborted||generation!==gameGeneration)return;
@@ -259,9 +363,9 @@ async function openGame(game){
     if(scope.signal.aborted||generation!==gameGeneration)return;
     const render=module[game.export];
     if(typeof render!=="function")throw new Error("Игровой модуль временно недоступен.");
-    $("main").hidden=false;$("game-status").hidden=true;
+    $("main").hidden=false;$("game-status").hidden=true;$("game-status").removeAttribute("aria-busy");
     await render(scope.signal);
-    if(!scope.signal.aborted)window.scrollTo({top:0,behavior:"instant"});
+    if(!scope.signal.aborted){jump(0);requestAnimationFrame(()=>{if(!scope.signal.aborted)fitGameOnPhone(game);});}
   }catch(error){
     if(scope.signal.aborted||generation!==gameGeneration)return;
     $("main").hidden=true;showGameStatus(error.message||"Игра временно недоступна.",game);
@@ -273,12 +377,12 @@ function activityCard(item){
   const image=node("img","activity-art");image.alt="";image.setAttribute("aria-hidden","true");image.loading="lazy";image.decoding="async";
   assignArtwork(image,artworkURL(item[5]),()=>{image.remove();card.classList.remove("has-art");});card.append(image);
   card.append(node("span","card-icon",item[1]),node("span","card-arrow","↗"),node("strong","",item[2]),node("small","",item[3]));
-  card.addEventListener("click",()=>void openItem(item));return card;
+  card.addEventListener("click",()=>{selectFeedback();void openItem(item,card);});return card;
 }
 function gameScene(game){
   const scene=node("div","game-scene game-scene-"+game.scene);scene.setAttribute("aria-hidden","true");
   const runes=node("div","scene-runes");
-  const glyphs=game.scene==="bard"?["◆","✦","◈","●"]:game.scene==="grimoire"?["З","А","М","О","К"]:game.scene==="signs"?["△","◇","⬡","▽"]:["А","Л","Х","И","М","А"];
+  const glyphs=game.scene==="bard"?["◆","✦","◈","●"]:game.scene==="grimoire"?["З","А","М","О","К"]:game.scene==="signs"?["△","◇","⬡","▽"]:["◆","◆","◆","◆","✦","✦","✦","✦","◈","◈","◈","◈","✧","✧","✧","✧"];
   for(const glyph of glyphs)runes.append(node("b","",glyph));scene.append(runes,node("span","scene-tag",game.tag));return scene;
 }
 function gameCard(game,compact=false){
@@ -286,7 +390,7 @@ function gameCard(game,compact=false){
   card.append(gameScene(game));
   const copy=node("div","game-card-copy");
   copy.append(node("strong","",game.title),node("p","",game.copy),node("small","",game.meta),node("span","game-cta",compact?"Играть →":"Начать испытание →"));
-  card.append(copy);card.addEventListener("click",()=>void openGame(game));return card;
+  card.append(copy);card.addEventListener("click",()=>{selectFeedback();void openGame(game,card);});return card;
 }
 for(const [section,items] of Object.entries(catalog))for(const item of items)$(section).append(activityCard(item));
 for(const id of ["anon","song","ask","draw"])$("quick-activities").append(activityCard(activity(id)));
@@ -308,18 +412,30 @@ $("composer").addEventListener("submit",async event=>{
   if(await perform({action:"message",text:$("message-text").value.trim(),kind},file)){$("message-text").value="";$("file").value="";}
 });
 $("file").addEventListener("change",()=>{const file=$("file").files[0];if(file)$("file-kind").value=file.type.startsWith("image/")?"photo":data.state==="anon_waiting_text"?"voice":"audio";});
-$("back").addEventListener("click",goBack);$("game-back").addEventListener("click",goBack);
-try{tg?.BackButton?.onClick(goBack);}catch{}
-document.querySelector(".brand").addEventListener("click",event=>{event.preventDefault();showSection("home");});
+$("back").addEventListener("click",()=>goBack());$("game-back").addEventListener("click",()=>goBack());
+$("exit-game-stay").addEventListener("click",()=>$("exit-game-dialog").close());
+$("exit-game-dialog").addEventListener("close",()=>{if(!$("exit-game-dialog").open)exitAction=null;});
+document.addEventListener("keydown",event=>{if($("exit-game-dialog").open)event.stopPropagation();},true);
+$("exit-game-confirm").addEventListener("click",()=>{
+  const action=exitAction;$("exit-game-dialog").close();
+  if(action==="bard"||action==="bard-unsaved"){$("main").querySelector('[data-action="quit"]')?.click();showSection(gameReturn,gameReturnFocus);}
+  else if(action==="signs"){
+    const stop=$("main").querySelector(".signs-stop");
+    if(stop&&!stop.hidden&&!stop.disabled){stop.click();gameHint("");}
+    else gameHint("Дождись завершения сохранения результата.");
+  }
+});
+try{tg?.BackButton?.onClick(()=>goBack({native:true}));}catch{}
+document.querySelector(".brand").addEventListener("click",event=>{event.preventDefault();if(screen==="game-workspace")requestGameExit();else if(!pending)showSection("home");});
 $("resume").addEventListener("click",resumeActivity);
 $("reset").addEventListener("click",async()=>{if(await perform({action:"reset"}))showSection(returnSection);});
-$("help").addEventListener("click",()=>void openItem(["help","?","Помощь","Все возможности твоего музыкального клуба."]));
+$("help").addEventListener("click",()=>void openItem(["help","?","Помощь","Все возможности твоего музыкального клуба."],$("help")));
 document.addEventListener("click",event=>{
   const button=event.target.closest("button[data-section]");
-  if(button){showSection(button.dataset.section);return;}
+  if(button){if(button.dataset.section!==screen)selectFeedback();showSection(button.dataset.section);return;}
   const link=event.target.closest("a[href]");if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const url=new URL(link.href,location.href);
-  if(link.closest("#main")&&url.origin===location.origin&&url.pathname==="/games"){event.preventDefault();showSection("games");return;}
+  if(link.closest("#main")&&url.origin===location.origin&&url.pathname==="/games"){event.preventDefault();requestGameExit();return;}
   if(url.origin===location.origin&&url.pathname.startsWith("/games/")){const game=games.find(g=>"/games/"+g.id===url.pathname);if(game){event.preventDefault();void openGame(game);}return;}
   if(url.protocol==="https:"&&url.origin!==location.origin){event.preventDefault();openLink(url.href);}
 });
@@ -342,11 +458,14 @@ async function boot(){
     data=await(await api("/api/bootstrap")).json();authenticated=true;
     const firstName=String(data.user.first_name||"Ведьмак");
     $("greeting").textContent=firstName+", выбирай контракт, играй и будь частью сквада.";
-    $("avatar").textContent=firstName.slice(0,1).toUpperCase();
+    $("avatar").textContent=Array.from(firstName)[0]?.toUpperCase()||"D";
+    const handle=data.user.username?"@"+String(data.user.username):firstName;
+    $("account-name").textContent=handle;$("account-name").title=handle;$("account-name").hidden=false;
+    if(!profileAnimated){profileAnimated=true;$("account").classList.add("profile-ready");}
     $("account-status").replaceChildren(node("i",""),document.createTextNode("Telegram"));
     $("account-status").classList.add("is-connected");
     showSection(requestedSection);updateResume();
-    if(direct)await openGame(direct);
+    if(direct)await openGame(direct,null,"games");
     else if(requested)await openItem(requested);
     else if(data.state||data.playing||data.guessing)resumeActivity();
   }catch(error){$("account-status").textContent="Вход не подтверждён";notice(error.message);}

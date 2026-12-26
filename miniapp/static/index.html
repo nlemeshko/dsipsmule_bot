@@ -9,14 +9,14 @@
   <link rel="icon" href="https://dsipsmule.one/assets/search-icon.png">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500..700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/styles.css?v=2">
-  <script src="/app.js?v=3" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <script src="/app.js?v=4" defer></script>
 </head>
 <body>
   <main class="shell" id="app-shell">
     <header class="topbar">
       <a class="brand" href="/" aria-label="Поющий ведьмак — главная"><img src="https://dsipsmule.one/assets/icon.svg" width="40" height="40" alt=""><span><strong>DSIPSMULE</strong><small>ПОЮЩИЙ ВЕДЬМАК</small></span></a>
-      <div class="account"><span class="account-status" id="account-status"><i></i> Вход…</span><span class="avatar" id="avatar" aria-hidden="true">D</span></div>
+      <div class="account" id="account"><span class="account-meta"><strong class="account-name" id="account-name" hidden></strong><span class="account-status" id="account-status" role="status"><i></i> Вход…</span></span><span class="avatar" id="avatar" aria-hidden="true">D</span></div>
     </header>
     <div id="notice" class="notice" role="status" hidden></div>
 
@@ -71,6 +71,7 @@
       <p id="workspace-description" class="description"></p>
       <img id="feature-image" class="feature-image" alt="" hidden>
       <div id="messages" class="messages" aria-live="polite"></div>
+      <div id="workspace-notice" class="notice workspace-notice" role="status" hidden></div>
       <form id="command-form" hidden>
         <label id="command-label" for="command-text">Ваш текст</label>
         <select id="category" aria-label="Категория" hidden><option value="legend">Легенда</option><option value="cringe">Кринж</option></select>
@@ -90,8 +91,14 @@
 
     <section id="game-workspace" class="screen" hidden>
       <div class="game-toolbar"><button class="back" type="button" id="game-back" aria-label="Вернуться в зал испытаний">←</button><span id="game-title">Испытание</span><span class="game-connected"><i></i> DSIP</span></div>
+      <p id="game-hint" class="notice game-hint" role="status" hidden></p>
       <div id="game-status" class="game-status" role="status" hidden></div>
       <div id="main" hidden></div>
+      <dialog id="exit-game-dialog" class="exit-game-dialog" aria-labelledby="exit-game-title" aria-describedby="exit-game-copy">
+        <p class="eyebrow">ИСПЫТАНИЕ</p><h2 id="exit-game-title">Выйти из испытания?</h2>
+        <p id="exit-game-copy" class="description"></p>
+        <div class="exit-actions"><button id="exit-game-stay" class="outline" type="button" autofocus>Остаться</button><button id="exit-game-confirm" class="primary" type="button">Выйти</button></div>
+      </dialog>
     </section>
 
     <footer class="app-footer"><strong>DSIPSMULE</strong><span>Поющий ведьмак</span><a href="https://dsipsmule.one" target="_blank" rel="noopener noreferrer">dsipsmule.one ↗</a></footer>
