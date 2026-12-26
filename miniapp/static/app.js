@@ -8,7 +8,7 @@ const catalog = {
     ["song","♫","Предложить песню","Трек, который должен услышать клуб.","button2","activity-song.webp"],
     ["rate","◎","Оценить трек","Честное мнение о твоём исполнении.","button3","activity-rate.webp"],
     ["day","✦","Песня дня","Открой что-нибудь неожиданное.","button4","activity-day.webp"],
-    ["promo","↗","Промо","Дай своему треку больше слушателей.","button6","activity-promo.webp"],
+    ["promo","↗","Промо","Дай своему треку больше слушателей.","button6","activity-promo-v2.webp"],
     ["ask","✧","Спросить Ведьмака","Задай вопрос AI-персонажу.",null,"activity-ask.webp"],
     ["draw","✎","Нарисовать картинку","Опиши идею — нейросеть создаст изображение.",null,"activity-draw.webp"],
     ["chat","☏","Поговорить с ботом","Беседы, приветствия и немного настроения.",null,"activity-chat.webp"],
@@ -18,19 +18,19 @@ const catalog = {
     ["guess","♫","Угадай песню","Узнай название по эмодзи.",null,"activity-guess.webp"],
     ["mood","◐","Настроение Ведьмака","Выбери характер деда на час.",null,"activity-mood.webp"],
     ["prediction","✧","Предсказание","Что ждёт твой голос сегодня?",null,"activity-prediction.webp"],
-    ["pole","◎","Поле чудес","Буква за буквой — угадай слово.",null,"activity-pole.webp"],
+    ["pole","◎","Поле чудес","Буква за буквой — угадай слово.",null,"activity-pole-v2.webp"],
     ["casino","♢","Казино","Крути барабаны и лови удачу.",null,"activity-casino.webp"],
     ["random","♪","Случайная песня","Музыкальная находка из Last.fm.",null,"activity-random.webp"],
     ["cat","♧","Котик","Немного мурчания в твоём дне.",null,"activity-cat.webp"],
-    ["meme","☺","Мем","Серьёзность подождёт.",null,"activity-meme.webp"],
+    ["meme","☺","Мем","Серьёзность подождёт.",null,"activity-meme-v2.webp"],
   ],
   social: [
     ["titles","♛","Титулы сообщества","Общие итоги голосований во всех чатах.",null,"activity-titles.webp"],
     ["passport","▤","Паспорт сквада","Один на всю жизнь. Дед подпись не меняет.",null,"activity-passport.webp"],
     ["order","✦","Твой орден","Постоянная награда за вокальные подвиги.",null,"activity-order.webp"],
-    ["halllist","♜","Зал славы и позора","Посмотри, о ком говорит клуб.",null,"activity-halllist.webp"],
-    ["hall","◇","Номинация","Кто заслужил место в истории?",null,"activity-hall.webp"],
-    ["vote","✓","Голосование","Поддержи своего номинанта.",null,"activity-vote.webp"],
+    ["halllist","♜","Зал славы и позора","Посмотри, о ком говорит клуб.",null,"activity-halllist-v2.webp"],
+    ["hall","◇","Номинация","Кто заслужил место в истории?",null,"activity-hall-v2.webp"],
+    ["vote","✓","Голосование","Поддержи своего номинанта.",null,"activity-vote-v2.webp"],
   ],
 };
 const games = [
@@ -46,7 +46,7 @@ const inputCommands = {
   vote:["Имя номинанта","Никнейм из зала славы или позора"],
 };
 const ART_FALLBACK="/assets/activity-fallback.webp?v=1";
-const artworkURL=file=>file?"/assets/"+file+"?v=1":ART_FALLBACK;
+const artworkURL=file=>file?"/assets/"+file+"?v="+(file.endsWith("-v2.webp")?"2":"1"):ART_FALLBACK;
 const fallbackImages = {anon:"anon.png",song:"sing.png",rate:"rate.png",promo:"piar.png",ask:"ask.png",prediction:"prediction.png",pole:"pole.png",casino:"casino.png",halllist:"halllist.png",hall:"hall.png",vote:"vote.png",help:"help.png"};
 const allActivities=Object.values(catalog).flat();
 const activity=id=>allActivities.find(item=>item[0]===id);

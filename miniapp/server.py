@@ -32,6 +32,11 @@ ARTWORK_NAMES.update(f"activity-{name}.webp" for name in (
     "guess", "mood", "prediction", "pole", "casino", "random", "cat", "meme",
     "titles", "passport", "order", "halllist", "hall", "vote", "fallback",
 ))
+# Preserve the original immutable URLs. Versioned new art receives a distinct
+# filename and cache key, so reloading cannot retain the old visuals.
+ARTWORK_NAMES.update(f"activity-{name}-v2.webp" for name in (
+    "promo", "pole", "meme", "halllist", "hall", "vote",
+))
 MAX_UPLOAD = 20 * 1024 * 1024
 PRIMARY_CALLBACKS = {"button1", "button2", "button3", "button4", "button6"}
 
@@ -164,7 +169,8 @@ class MiniAppServer:
             response.headers.update(security_headers())
             # Explicitly versioned, publicly visible activity artwork is safe
             # to cache independently of the private Mini App API.
-            if (request.path.startswith("/assets/activity-") and request.query.get("v") == "1"
+            artwork_version = "2" if request.path.endswith("-v2.webp") else "1"
+            if (request.path.startswith("/assets/activity-") and request.query.get("v") == artwork_version
                     and response.status in (200, 206, 304)):
                 response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response

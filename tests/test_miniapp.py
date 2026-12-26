@@ -78,7 +78,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, 200)
         self.assertIn("Content-Security-Policy", r.headers)
         html = await r.text()
-        self.assertIn('/app.js?v=4', html)
+        self.assertIn('/app.js?v=5', html)
         self.assertIn('/styles.css?v=3', html)
         self.assertIn('id="account-name"', html)
         self.assertIn('id="workspace-notice"', html)
@@ -273,16 +273,24 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
                 else:
                     self.assertEqual(response.content_type, "image/png")
                     self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
-        source = await (await self.client.get("/app.js?v=4")).text()
+        source = await (await self.client.get("/app.js?v=5")).text()
         import re
-        names = set(re.findall(r'"(activity-[a-z]+\.webp)"', source))
-        expected = {name for name in ARTWORK_NAMES if name.endswith(".webp") and name != "activity-fallback.webp"}
-        self.assertEqual(names, expected)
+        names = set(re.findall(r'"(activity-[a-z0-9-]+\.webp)"', source))
+        legacy = {f"activity-{key}.webp" for key in ("promo", "pole", "meme", "halllist", "hall", "vote")}
+        current = {name for name in ARTWORK_NAMES if name.endswith(".webp") and name != "activity-fallback.webp"} - legacy
+        self.assertEqual(names, current)
         self.assertEqual(len(names), 23)
-        for name in names | {"activity-fallback.webp"}:
-            response = await self.client.get(f"/assets/{name}?v=1")
+        self.assertTrue(names.isdisjoint(legacy))
+        for name in names | legacy | {"activity-fallback.webp"}:
+            version = 2 if name.endswith("-v2.webp") else 1
+            response = await self.client.get(f"/assets/{name}?v={version}")
             self.assertEqual(response.status, 200)
             self.assertIn("immutable", response.headers["Cache-Control"])
+        for name in legacy:
+            original = await (await self.client.get(f"/assets/{name}?v=1")).read()
+            refreshed = name.replace(".webp", "-v2.webp")
+            new_art = await (await self.client.get(f"/assets/{refreshed}?v=2")).read()
+            self.assertNotEqual(original, new_art)
         self.assertEqual((await self.client.get("/assets/activity-fake.webp?v=1")).status, 404)
         for name in [".env", "bot.py", "missing.png"]:
             self.assertEqual((await self.client.get(f"/assets/{name}")).status, 404)
