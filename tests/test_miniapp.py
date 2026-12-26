@@ -78,8 +78,8 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, 200)
         self.assertIn("Content-Security-Policy", r.headers)
         html = await r.text()
-        self.assertIn('/app.js?v=5', html)
-        self.assertIn('/styles.css?v=3', html)
+        self.assertIn('/app.js?v=6', html)
+        self.assertIn('/styles.css?v=4', html)
         self.assertIn('id="account-name"', html)
         self.assertIn('id="workspace-notice"', html)
         self.assertIn('id="exit-game-dialog"', html)
@@ -273,7 +273,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
                 else:
                     self.assertEqual(response.content_type, "image/png")
                     self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
-        source = await (await self.client.get("/app.js?v=5")).text()
+        source = await (await self.client.get("/app.js?v=6")).text()
         import re
         names = set(re.findall(r'"(activity-[a-z0-9-]+\.webp)"', source))
         legacy = {f"activity-{key}.webp" for key in ("promo", "pole", "meme", "halllist", "hall", "vote")}

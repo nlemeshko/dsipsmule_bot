@@ -54,16 +54,50 @@ const sections=new Set(["home","activities","games","club"]);
 let screen="",returnSection="activities",gameReturn="games",current=null,currentGame=null,data={messages:[]},pending=false,authenticated=false;
 let returnFocus=null,gameReturnFocus=null,exitAction=null,profileAnimated=false,viewportFrame=0,viewportBaseline=0;
 const sectionScroll=new Map(),motion=matchMedia("(prefers-reduced-motion: reduce)"),compact=matchMedia("(max-width: 600px)");
+const cardTouchTimers=new WeakMap();
 let gameScope=null,gameGeneration=0,failedAction=null;
 const blobs=new Map(),mediaJobs=new Map(),styleJobs=new Map();
 
 function notice(text){
   const target=screen==="workspace"?$("workspace-notice"):$("notice"),other=target===$("notice")?$("workspace-notice"):$("notice");
-  other.hidden=true;other.textContent="";target.textContent=text||"";target.hidden=!text;
+  const fresh=Boolean(text)&&(target.hidden||target.textContent!==text);
+  other.hidden=true;other.textContent="";other.classList.remove("notice-fresh");target.textContent=text||"";target.hidden=!text;
+  if(fresh){target.classList.remove("notice-fresh");if(!motion.matches){void target.offsetWidth;target.classList.add("notice-fresh");}}
+  else if(!text)target.classList.remove("notice-fresh");
 }
 function jump(top){window.scrollTo({top:Math.max(0,top),behavior:"instant"});}
 function scrollBehavior(){return motion.matches?"instant":"smooth";}
 function selectFeedback(){try{tg?.HapticFeedback?.selectionChanged?.();}catch{}}
+function touchCard(card,release=false){
+  clearTimeout(cardTouchTimers.get(card));
+  card.classList.add("card-touched");
+  if(release)cardTouchTimers.set(card,setTimeout(()=>{
+    card.classList.remove("card-touched");cardTouchTimers.delete(card);
+  },240));
+}
+function chooseCard(card){
+  const section=card.closest(".screen");
+  section?.querySelectorAll(".card-selected").forEach(previous=>{if(previous!==card)previous.classList.remove("card-selected");});
+  card.classList.add("card-selected");touchCard(card,true);selectFeedback();
+}
+function bindCardFeedback(card,action){
+  card.addEventListener("pointerdown",event=>{if(event.isPrimary&&event.button===0&&!card.disabled)touchCard(card);},{passive:true});
+  for(const event of ["pointerup","pointercancel","pointerleave"])card.addEventListener(event,()=>{if(card.classList.contains("card-touched"))touchCard(card,true);},{passive:true});
+  card.addEventListener("click",()=>{if(!card.disabled){chooseCard(card);action();}});
+}
+function markSectionEntrance(root,name,top){
+  if(motion.matches)return;
+  if(name==="game-workspace"){root.classList.add("shell-entering");return;}
+  if(top<100)root.classList.add("is-entering");
+  if(!sections.has(name))return;
+  // Animate the visible batch, including a restored lower scroll position.
+  // Mark once per genuine navigation only, never from API calls/repaints.
+  const cards=[...root.querySelectorAll(".activity-card,.game-card,.site-link,.help-link,.resume-card")].filter(card=>!card.hidden&&!card.closest("[hidden]"));
+  const bottom=(window.visualViewport?.height||innerHeight)-58;
+  const first=cards.findIndex(card=>{const rect=card.getBoundingClientRect();return rect.height>0&&rect.bottom>0&&rect.top<bottom;});
+  if(first<0)return;
+  cards.slice(first,first+6).forEach((card,index)=>{card.dataset.motionStep=String(index);card.classList.add("card-enter");});
+}
 function isEditable(el){return Boolean(el?.matches?.("textarea,input:not([type=button]):not([type=submit]):not([type=file]):not([type=checkbox]):not([type=radio]),select,[contenteditable=true]"));}
 function syncViewport(){
   viewportFrame=0;
@@ -195,7 +229,10 @@ function reveal(name,{focus=null}={}){
   if(changed&&sections.has(old))sectionScroll.set(old,window.scrollY);
   for(const key of ["home","activities","games","club","workspace","game-workspace"]){
     $(key).hidden=key!==name;
-    if(changed)$(key).classList.remove("is-entering");
+    if(changed){
+      $(key).classList.remove("is-entering","shell-entering");
+      $(key).querySelectorAll(".card-enter").forEach(card=>{card.classList.remove("card-enter");delete card.dataset.motionStep;});
+    }
   }
   screen=name;$("app-shell").classList.toggle("is-game",name==="game-workspace");
   $("app-shell").classList.toggle("is-workspace",name==="workspace");
@@ -210,8 +247,8 @@ function reveal(name,{focus=null}={}){
   backButton(!sections.has(name)||name!=="home");
   if(changed){
     const top=sections.has(name)?sectionScroll.get(name)||0:0;
-    if(name!=="game-workspace"&&!motion.matches&&top<80)$(name).classList.add("is-entering");
     jump(top);
+    markSectionEntrance($(name),name,top);
     requestAnimationFrame(()=>{if(screen===name&&focus?.isConnected&&!focus.closest("[hidden]")){focus.focus({preventScroll:true});jump(top);}});
   }
   queueViewport();
@@ -377,7 +414,7 @@ function activityCard(item){
   const image=node("img","activity-art");image.alt="";image.setAttribute("aria-hidden","true");image.loading="lazy";image.decoding="async";
   assignArtwork(image,artworkURL(item[5]),()=>{image.remove();card.classList.remove("has-art");});card.append(image);
   card.append(node("span","card-icon",item[1]),node("span","card-arrow","↗"),node("strong","",item[2]),node("small","",item[3]));
-  card.addEventListener("click",()=>{selectFeedback();void openItem(item,card);});return card;
+  bindCardFeedback(card,()=>void openItem(item,card));return card;
 }
 function gameScene(game){
   const scene=node("div","game-scene game-scene-"+game.scene);scene.setAttribute("aria-hidden","true");
@@ -390,13 +427,14 @@ function gameCard(game,compact=false){
   card.append(gameScene(game));
   const copy=node("div","game-card-copy");
   copy.append(node("strong","",game.title),node("p","",game.copy),node("small","",game.meta),node("span","game-cta",compact?"Играть →":"Начать испытание →"));
-  card.append(copy);card.addEventListener("click",()=>{selectFeedback();void openGame(game,card);});return card;
+  card.append(copy);bindCardFeedback(card,()=>void openGame(game,card));return card;
 }
 for(const [section,items] of Object.entries(catalog))for(const item of items)$(section).append(activityCard(item));
 for(const id of ["anon","song","ask","draw"])$("quick-activities").append(activityCard(activity(id)));
 for(const game of games){$("all-games").append(gameCard(game));}
 for(const game of [games[0],games[1]])$("featured-games").append(gameCard(game,true));
 for(const id of ["guess","pole","casino"])$("legacy-games").append(activityCard(activity(id)));
+for(const link of document.querySelectorAll(".site-link"))bindCardFeedback(link,()=>{});
 
 $("command-form").addEventListener("submit",async event=>{
   event.preventDefault();if(!current)return;
@@ -427,9 +465,9 @@ $("exit-game-confirm").addEventListener("click",()=>{
 });
 try{tg?.BackButton?.onClick(()=>goBack({native:true}));}catch{}
 document.querySelector(".brand").addEventListener("click",event=>{event.preventDefault();if(screen==="game-workspace")requestGameExit();else if(!pending)showSection("home");});
-$("resume").addEventListener("click",resumeActivity);
+bindCardFeedback($("resume"),resumeActivity);
 $("reset").addEventListener("click",async()=>{if(await perform({action:"reset"}))showSection(returnSection);});
-$("help").addEventListener("click",()=>void openItem(["help","?","Помощь","Все возможности твоего музыкального клуба."],$("help")));
+bindCardFeedback($("help"),()=>void openItem(["help","?","Помощь","Все возможности твоего музыкального клуба."],$("help")));
 document.addEventListener("click",event=>{
   const button=event.target.closest("button[data-section]");
   if(button){if(button.dataset.section!==screen)selectFeedback();showSection(button.dataset.section);return;}

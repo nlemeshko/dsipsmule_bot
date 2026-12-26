@@ -165,7 +165,7 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
 /* Mini App shell interactions: short, one-shot motion only. None of these
    transitions run on the canvas, gameplay surfaces or the game clock. */
 :root{
-  --ui-fast:150ms;--ui-enter:190ms;--ui-ease:cubic-bezier(.2,.75,.3,1);
+  --ui-fast:150ms;--ui-enter:340ms;--ui-profile:360ms;--ui-ease:cubic-bezier(.22,.72,.25,1);
   --safe-top:max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px));
   --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));
   --safe-left:max(env(safe-area-inset-left,0px),var(--tg-safe-area-inset-left,0px),var(--tg-content-safe-area-inset-left,0px));
@@ -177,29 +177,61 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
 .account-meta{display:grid;justify-items:end;gap:3px;min-width:0;max-width:clamp(66px,28vw,155px)}
 .account-name{display:block;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e9eccf;font:600 11px/1.25 var(--mono);letter-spacing:-.02em}
 .account-status{display:block;max-width:100%;font-size:9px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.profile-ready .avatar{animation:mini-profile-in var(--ui-enter) var(--ui-ease) backwards}
-.profile-ready .account-name{animation:mini-profile-in var(--ui-enter) var(--ui-ease) 20ms backwards}
-.profile-ready .account-status{animation:mini-profile-in var(--ui-enter) var(--ui-ease) 35ms backwards}
-@keyframes mini-profile-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-@keyframes mini-card-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+/* Motion has a clear beginning and end; it never repeats in the background. */
+.account-name{font-size:12px;color:#f7edcf}
+.profile-ready .avatar{border-color:#d0f468;box-shadow:0 0 0 2px #d5fa4929,0 0 11px #c7ed493b;animation:mini-profile-in var(--ui-profile) var(--ui-ease) 110ms backwards}
+.profile-ready .account-name{animation:mini-profile-in var(--ui-profile) var(--ui-ease) 150ms backwards}
+.profile-ready .account-status{animation:mini-profile-in var(--ui-profile) var(--ui-ease) 190ms backwards}
+@keyframes mini-profile-in{from{opacity:.16;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mini-card-in{from{opacity:.22;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 .screen.is-entering:not(#game-workspace)>header,
 .screen.is-entering#workspace>.workspace-heading,
 .screen.is-entering#workspace>.description,
-.screen.is-entering .activity-card:nth-child(-n+6),
-.screen.is-entering .game-card:nth-child(-n+4),
-.screen.is-entering .site-link:nth-child(-n+4){animation:mini-card-in var(--ui-enter) var(--ui-ease) backwards}
-.screen.is-entering .activity-card:nth-child(2),.screen.is-entering .game-card:nth-child(2),.screen.is-entering .site-link:nth-child(2){animation-delay:12ms}
-.screen.is-entering .activity-card:nth-child(3),.screen.is-entering .game-card:nth-child(3),.screen.is-entering .site-link:nth-child(3){animation-delay:24ms}
-.screen.is-entering .activity-card:nth-child(4),.screen.is-entering .game-card:nth-child(4),.screen.is-entering .site-link:nth-child(4){animation-delay:36ms}
-.screen.is-entering .activity-card:nth-child(5){animation-delay:46ms}
-.screen.is-entering .activity-card:nth-child(6){animation-delay:54ms}
+.screen.shell-entering#game-workspace>.game-toolbar{animation:mini-card-in 300ms var(--ui-ease) backwards}
+.screen .card-enter{animation:mini-card-in var(--ui-enter) var(--ui-ease) backwards;animation-delay:0ms}
+.screen .card-enter[data-motion-step="1"]{animation-delay:45ms}
+.screen .card-enter[data-motion-step="2"]{animation-delay:90ms}
+.screen .card-enter[data-motion-step="3"]{animation-delay:135ms}
+.screen .card-enter[data-motion-step="4"]{animation-delay:180ms}
+.screen .card-enter[data-motion-step="5"]{animation-delay:225ms}
+.activity-card,.game-card,.site-link,.help-link,.resume-card{position:relative;isolation:isolate;overflow:hidden}
+.activity-card::after,.game-card::after,.site-link::after,.help-link::after,.resume-card::after{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:linear-gradient(108deg,transparent 22%,#e9be7500 35%,#f8d58d45 49%,#ffe5a664 51%,#e9be7518 61%,transparent 76%);
+ opacity:0;transform:translateX(-105%)
+}
+.card-enter[data-motion-step="0"]::after,.card-enter[data-motion-step="1"]::after,.card-enter[data-motion-step="2"]::after{
+ animation:mini-gold-sheen 420ms ease-out both;animation-delay:20ms
+}
+.card-enter[data-motion-step="1"]::after{animation-delay:65ms}
+.card-enter[data-motion-step="2"]::after{animation-delay:110ms}
+@keyframes mini-gold-sheen{0%{opacity:0;transform:translateX(-110%)}23%{opacity:.82}68%{opacity:.55}100%{opacity:0;transform:translateX(110%)}}
+.hero::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(109deg,transparent 26%,#ffe2a23a 51%,transparent 75%);opacity:0;transform:translateX(-110%)}
+#home.is-entering .hero::before{animation:mini-gold-sheen 430ms ease-out 40ms both}
+.workspace-heading,.game-toolbar{position:relative;isolation:isolate;overflow:hidden;border:1px solid #c3a05d5c;border-radius:7px;background:linear-gradient(110deg,#2b3220,#171b16);padding:7px 9px;box-shadow:inset 2px 0 #e2bd70a8}
+.workspace-heading::after,.game-toolbar::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(110deg,transparent 17%,#f4d08738 50%,transparent 83%);opacity:0;transform:translateX(-110%)}
+.workspace-heading>* , .game-toolbar>*{position:relative;z-index:1}
+#workspace.is-entering>.workspace-heading::after,#game-workspace.shell-entering>.game-toolbar::after{animation:mini-gold-sheen 420ms ease-out 30ms both}
+.notice.notice-fresh{animation:mini-card-in 290ms var(--ui-ease) backwards}
 .activity-card,.game-card,.site-link,.help-link,.resume-card,.primary,.outline,.bottom-nav button,.text-link,.back,.reset,.message-buttons button,.quick-replies button{touch-action:manipulation}
 .activity-card,.game-card,.site-link,.help-link,.resume-card{transition:transform var(--ui-fast) var(--ui-ease)}
-.activity-card:active:not(:disabled),.game-card:active:not(:disabled),.site-link:active,.help-link:active:not(:disabled),.resume-card:active:not(:disabled){transform:scale(.985)}
+.activity-card:active:not(:disabled),.game-card:active:not(:disabled),.site-link:active,.help-link:active:not(:disabled),.resume-card:active:not(:disabled),.card-touched:not(:disabled){transform:scale(.972)}
+.activity-card.card-selected,.game-card.card-selected,.site-link.card-selected,.help-link.card-selected,.resume-card.card-selected{
+ border-color:#d4c16e;box-shadow:inset 0 0 0 1px #d1c56f88,0 0 0 1px #d3b76f3d,0 4px 13px #0006
+}
+.activity-card.card-touched,.game-card.card-touched,.site-link.card-touched,.help-link.card-touched,.resume-card.card-touched{
+ border-color:#e2fa83;box-shadow:inset 0 0 0 2px #ddf789ab,0 0 0 1px #d5fa4946
+}
+.card-touched::after{animation:mini-gold-sheen 240ms ease-out both!important;animation-delay:0ms!important}
+.activity-card.card-selected .card-icon{background:#3b4d21;border-color:#c9ed65;color:#edff9d}
+.game-card.card-selected .game-cta{color:#fff0ad;font-weight:700}
+.activity-card:focus-visible,.game-card:focus-visible,.site-link:focus-visible,.help-link:focus-visible,.resume-card:focus-visible{outline:2px solid #e3e48f;outline-offset:3px}
+
 .bottom-nav button{position:relative;min-height:48px;transition:color var(--ui-fast),background var(--ui-fast),border-color var(--ui-fast)}
-.bottom-nav button[aria-current=page]::before{content:"";position:absolute;top:2px;width:24px;height:2px;border-radius:4px;background:var(--acid);animation:mini-nav-in var(--ui-fast) var(--ui-ease) backwards}
-@keyframes mini-nav-in{from{opacity:0;transform:scaleX(.35)}to{opacity:1;transform:scaleX(1)}}
-.bottom-nav button:active:not(:disabled){transform:scale(.97)}
+.bottom-nav button[aria-current=page]{color:#e7ff8d;background:linear-gradient(140deg,#3f5424,#24331a);border-color:#baca6aab;box-shadow:inset 0 0 0 1px #d5fa4930,0 0 0 1px #d5fa491e}
+.bottom-nav button[aria-current=page]::before{content:"";position:absolute;top:2px;width:36px;height:3px;border-radius:4px;background:linear-gradient(90deg,#e9be75,#e7fc82);box-shadow:0 0 7px #d5fa4968;animation:mini-nav-in 280ms var(--ui-ease) backwards}
+@keyframes mini-nav-in{from{opacity:.2;transform:scaleX(.22)}to{opacity:1;transform:scaleX(1)}}
+.bottom-nav button:active:not(:disabled){transform:scale(.95);border-color:#e3f18b;box-shadow:inset 0 0 0 1px #d5fa494a}
 .back{width:44px;height:44px;min-width:44px;min-height:44px}
 .primary,.outline,.text-link,.reset,.message-buttons button,.quick-replies button{min-height:44px}
 .text-link{display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px}
@@ -227,7 +259,7 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
 .game-scene-alchemy .scene-runes b:nth-child(n+9):nth-child(-n+12){color:#bfe6ef;background:#35505d;border-color:#8cc5d688}
 .game-scene-alchemy .scene-runes b:nth-child(n+13){color:#e6c4fb;background:#523f68;border-color:#b18bd688}
 @media(hover:hover) and (pointer:fine){
-  .activity-card:hover:not(:disabled),.game-card:hover:not(:disabled),.site-link:hover,.help-link:hover:not(:disabled),.resume-card:hover:not(:disabled){transform:translateY(-2px)}
+  .activity-card:hover:not(:disabled),.game-card:hover:not(:disabled),.site-link:hover,.help-link:hover:not(:disabled),.resume-card:hover:not(:disabled){transform:translateY(-3px);border-color:#d9ce88;box-shadow:inset 0 0 0 1px #e3c77955,0 6px 16px #0007}
 }
 @media(max-width:600px){
   html{scroll-padding-top:calc(9px + var(--safe-top));scroll-padding-bottom:calc(87px + var(--safe-bottom))}
@@ -288,7 +320,8 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
  #game-workspace #main .alchemy-tile{min-height:51px}
 }
 @media(prefers-reduced-motion:reduce){
- .screen.is-entering *, .profile-ready *, .bottom-nav button[aria-current=page]::before,
- .game-loading-bars,.busy{animation:none!important;transition:none!important}
- .activity-card:active,.game-card:active,.bottom-nav button:active{transform:none!important}
+ .screen.is-entering *, .screen.shell-entering .game-toolbar, .screen .card-enter, .profile-ready *, .bottom-nav button[aria-current=page]::before,
+ .game-loading-bars,.busy,.notice-fresh,.card-touched,.card-touched::after,.card-enter::after,.hero::before,.workspace-heading::after,.game-toolbar::after{animation:none!important;transition:none!important}
+ .activity-card:active,.game-card:active,.bottom-nav button:active,.card-touched{transform:none!important}
+ .card-touched::after,.card-enter::after,.hero::before,.workspace-heading::after,.game-toolbar::after{opacity:0!important}
 }
