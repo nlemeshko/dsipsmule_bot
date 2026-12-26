@@ -128,7 +128,9 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/api/games/bard", headers={"Cookie": f"{COOKIE}={cookie2}"})).status, 401)
 
     async def test_strict_proxy_methods_paths_headers_range_and_upload(self):
-        for path in ("/api/games/bard","/signs-game.js?v=1","/ui.js?v=3","/grimoire-game.js?v=3","/grimoire-game.css?v=5"):
+        for path in ("/api/games/bard","/signs-game.js?v=1","/ui.js?v=3","/grimoire-game.js?v=3","/grimoire-game.css?v=5",
+            "/api/games/alchemy?mode=practice","/alchemy-game.js?v=3","/alchemy-game.css?v=2",
+            "/bard-game.js?v=9","/bard-game.css?v=8"):
             self.assertEqual((await self.client.get(path)).status, 401)
         start = await self.start()
         cookie = start.cookies[COOKIE].value
@@ -140,9 +142,21 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("Set-Cookie", response.headers)
             self.assertNotIn("Location", response.headers)
             self.assertIn("no-store", response.headers["Cache-Control"])
+        for mode in ("daily", "practice"):
+            response = await self.client.get(f"/api/games/alchemy?mode={mode}", headers=headers)
+            self.assertEqual(response.status, 200)
+            self.assertEqual(self.seen[-1]["query"], {"mode": mode})
+            self.assertIn("no-store", response.headers["Cache-Control"])
+        daily_board = await self.client.get("/api/games/alchemy/leaderboard?mode=daily", headers=headers)
+        self.assertEqual(daily_board.status, 200)
+        self.assertEqual(self.seen[-1]["query"], {"mode": "daily"})
         for path, version, content_type in (("/signs-game.js?v=1","1","application/javascript"),
             ("/grimoire-game.js?v=3","3","application/javascript"),
-            ("/grimoire-game.css?v=5","5","text/css")):
+            ("/grimoire-game.css?v=5","5","text/css"),
+            ("/alchemy-game.js?v=3","3","application/javascript"),
+            ("/alchemy-game.css?v=2","2","text/css"),
+            ("/bard-game.js?v=9","9","application/javascript"),
+            ("/bard-game.css?v=8","8","text/css")):
             asset = await self.client.get(path, headers=headers)
             self.assertEqual(asset.status, 200)
             self.assertIn(content_type, asset.headers["Content-Type"])
@@ -150,13 +164,23 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("no-store", asset.headers["Cache-Control"])
             self.assertEqual(self.seen[-1]["query"], {"v":version})
         before = len(self.seen)
-        for path in ("/api/games/admin","/api/games/bard/whatever","/api/games/../../api/admin","/api/games/bard?url=https://example.invalid","/grimoire-game.js?v=evil"):
+        for path in ("/api/games/admin","/api/games/bard/whatever","/api/games/../../api/admin","/api/games/bard?url=https://example.invalid","/grimoire-game.js?v=evil",
+            "/api/games/alchemy?mode=other","/api/games/alchemy?mode=practice&mode=daily",
+            "/api/games/alchemy?mode=practice&answer=spoiler","/api/games/alchemy/anything",
+            "/api/games/alchemy/leaderboard?mode=practice","/api/games/alchemy/leaderboard?mode=daily&answer=spoiler"):
             response = await self.client.get(path, headers=headers)
             self.assertIn(response.status, {400, 401, 404})
         self.assertEqual(len(self.seen), before)
         write = await self.client.post("/api/games/grimoire/start", json={"length":5,"mode":"practice"}, headers=headers)
         self.assertEqual(write.status, 200)
         self.assertEqual(json.loads(self.seen[-1]["body"]), {"length":5,"mode":"practice"})
+        for endpoint, body in (("start", {"mode":"practice","fresh":True}),
+            ("start", {"mode":"practice","fresh":True,"abandon":True,"previousId":"11111111-2222-3333-4444-555555555555"}),
+            ("guess", {"mode":"practice","id":"11111111-2222-3333-4444-555555555555","attempt":1,"ids":["a","b","c","d"]})):
+            response = await self.client.post(f"/api/games/alchemy/{endpoint}", json=body, headers=headers)
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.loads(self.seen[-1]["body"]), body)
+            self.assertIn("no-store", response.headers["Cache-Control"])
         cors = await self.client.post("/api/games/grimoire/start", json={}, headers={**headers,"Origin":"https://evil.example"})
         self.assertEqual(cors.status, 403)
         self.assertEqual((await self.client.post("/api/games/signs/start", data="text", headers=headers)).status, 415)

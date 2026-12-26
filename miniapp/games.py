@@ -47,8 +47,8 @@ READS = {
     "/api/games/grimoire": {"mode", "length"},
     "/api/games/grimoire/leaderboard": {"mode", "length", "day"},
     "/api/games/signs": set(),
-    "/api/games/alchemy": set(),
-    "/api/games/alchemy/leaderboard": set(),
+    "/api/games/alchemy": {"mode"},
+    "/api/games/alchemy/leaderboard": {"mode"},
 }
 WRITES = {
     "/api/games/bard/tracks", "/api/games/bard/runs",
@@ -245,6 +245,10 @@ class GamesBridge:
             raise web.HTTPBadRequest(reason="Некорректные параметры")
         if any(key not in query_allowed or len(value) > 200 for key, value in query):
             raise web.HTTPBadRequest(reason="Некорректные параметры")
+        if path == "/api/games/alchemy" and any(value not in {"daily", "practice"} for key, value in query if key == "mode"):
+            raise web.HTTPBadRequest(reason="Некорректный режим Алхимии")
+        if path == "/api/games/alchemy/leaderboard" and any(value != "daily" for key, value in query if key == "mode"):
+            raise web.HTTPBadRequest(reason="Рейтинг доступен только для рецепта дня")
         if kind == "asset" and any(not VERSION.fullmatch(value) for _, value in query):
             raise web.HTTPBadRequest(reason="Некорректная версия")
         return kind, query

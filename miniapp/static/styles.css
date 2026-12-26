@@ -305,6 +305,13 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
   #game-workspace #main .alchemy-board-card{padding:9px 7px}
   #game-workspace #main .alchemy-card-head{gap:5px}
   #game-workspace #main .alchemy-card-head h2{font-size:24px;margin-top:3px}
+  #game-workspace #main .alchemy-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:5px;margin:6px 0;min-width:0}
+  #game-workspace #main .alchemy-mode-switch button{min-height:44px;min-width:0;padding:5px 3px;font-size:12px;white-space:normal}
+  #game-workspace #main .alchemy-practice-actions{gap:6px;margin:6px 0 4px}
+  #game-workspace #main .alchemy-practice-actions button{min-height:44px;width:100%;font-size:12px}
+  #game-workspace #main .alchemy-result [data-action="new-practice"]{min-height:44px}
+  #game-workspace #main .alchemy-confirm-dialog{max-width:calc(100% - 22px);max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 20px);overflow:auto}
+  #game-workspace #main .alchemy-confirm-dialog button{min-height:44px}
   #game-workspace #main .alchemy-message{min-height:30px;margin:7px 0;padding:6px 7px;font-size:10px}
   #game-workspace #main .alchemy-instruments{gap:4px;margin-bottom:6px}
   #game-workspace #main .alchemy-instruments>div{padding:6px 4px}
