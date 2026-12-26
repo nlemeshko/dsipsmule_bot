@@ -78,6 +78,8 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             return web.Response(status=206, body=b"synthetic-test-audio", headers={"Content-Type": "audio/wav", "Content-Range": "bytes 0-19/100", "Accept-Ranges": "bytes"})
         if request.path.endswith(".js"):
             return web.Response(text="export const test = true;", content_type="application/javascript", headers={"Set-Cookie": "site=never-forward"})
+        if request.path.endswith(".css"):
+            return web.Response(text=".grimoire-keys { display: flex; }", content_type="text/css", headers={"Set-Cookie": "site=never-forward"})
         return web.json_response({"user": user, "ok": True}, headers={"Set-Cookie": "site=never-forward", "Location": "https://example.invalid"})
 
     async def start(self, user=101, *, cookie=None, origin=ORIGIN, raw=None):
@@ -126,7 +128,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/api/games/bard", headers={"Cookie": f"{COOKIE}={cookie2}"})).status, 401)
 
     async def test_strict_proxy_methods_paths_headers_range_and_upload(self):
-        for path in ("/api/games/bard","/signs-game.js?v=1","/ui.js?v=3"):
+        for path in ("/api/games/bard","/signs-game.js?v=1","/ui.js?v=3","/grimoire-game.js?v=3","/grimoire-game.css?v=5"):
             self.assertEqual((await self.client.get(path)).status, 401)
         start = await self.start()
         cookie = start.cookies[COOKIE].value
@@ -138,10 +140,15 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("Set-Cookie", response.headers)
             self.assertNotIn("Location", response.headers)
             self.assertIn("no-store", response.headers["Cache-Control"])
-        asset = await self.client.get("/signs-game.js?v=1", headers=headers)
-        self.assertEqual(asset.status, 200)
-        self.assertIn("application/javascript", asset.headers["Content-Type"])
-        self.assertNotIn("Set-Cookie", asset.headers)
+        for path, version, content_type in (("/signs-game.js?v=1","1","application/javascript"),
+            ("/grimoire-game.js?v=3","3","application/javascript"),
+            ("/grimoire-game.css?v=5","5","text/css")):
+            asset = await self.client.get(path, headers=headers)
+            self.assertEqual(asset.status, 200)
+            self.assertIn(content_type, asset.headers["Content-Type"])
+            self.assertNotIn("Set-Cookie", asset.headers)
+            self.assertIn("no-store", asset.headers["Cache-Control"])
+            self.assertEqual(self.seen[-1]["query"], {"v":version})
         before = len(self.seen)
         for path in ("/api/games/admin","/api/games/bard/whatever","/api/games/../../api/admin","/api/games/bard?url=https://example.invalid","/grimoire-game.js?v=evil"):
             response = await self.client.get(path, headers=headers)

@@ -35,9 +35,9 @@ const catalog = {
 };
 const games = [
   {id:"bard",title:"Испытание барда",tag:"I · РИТМ",copy:"Попадай в музыкальные акценты четырьмя рунами.",meta:"3 сложности · лидерборд",module:"/bard-game.js?v=8",export:"renderBardGame",styles:["/bard-game.css?v=7"],scene:"bard"},
-  {id:"grimoire",title:"Гримуар ведьмака",tag:"II · СЛОВА",copy:"Разгадай тайное слово за шесть попыток.",meta:"5/6 букв · слово дня",module:"/grimoire-game.js?v=2",export:"renderGrimoireGame",styles:["/grimoire-game.css?v=4"],scene:"grimoire"},
-  {id:"signs",title:"Знаки ведьмака",tag:"III · ПАМЯТЬ",copy:"Запомни последовательность и повтори в такт.",meta:"4 знака · рекорды",module:"/signs-game.js?v=1",export:"renderSignsGame",styles:["/grimoire-game.css?v=4","/signs-game.css?v=1"],scene:"signs"},
-  {id:"alchemy",title:"Алхимия слов",tag:"IV · АЛХИМИЯ",copy:"Найди связи между 16 словами и раскрой четыре рецепта.",meta:"4 группы · лидерборд",module:"/alchemy-game.js?v=2",export:"renderAlchemyGame",styles:["/grimoire-game.css?v=4","/alchemy-game.css?v=1"],scene:"alchemy"},
+  {id:"grimoire",title:"Гримуар ведьмака",tag:"II · СЛОВА",copy:"Разгадай тайное слово за шесть попыток.",meta:"5/6 букв · слово дня",module:"/grimoire-game.js?v=3",export:"renderGrimoireGame",styles:["/grimoire-game.css?v=5"],scene:"grimoire"},
+  {id:"signs",title:"Знаки ведьмака",tag:"III · ПАМЯТЬ",copy:"Запомни последовательность и повтори в такт.",meta:"4 знака · рекорды",module:"/signs-game.js?v=1",export:"renderSignsGame",styles:["/grimoire-game.css?v=5","/signs-game.css?v=1"],scene:"signs"},
+  {id:"alchemy",title:"Алхимия слов",tag:"IV · АЛХИМИЯ",copy:"Найди связи между 16 словами и раскрой четыре рецепта.",meta:"4 группы · лидерборд",module:"/alchemy-game.js?v=2",export:"renderAlchemyGame",styles:["/grimoire-game.css?v=5","/alchemy-game.css?v=1"],scene:"alchemy"},
 ];
 const inputCommands = {
   ask:["О чём спросим Ведьмака?","Например: как перестать волноваться перед выступлением?"],

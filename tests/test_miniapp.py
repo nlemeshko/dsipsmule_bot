@@ -78,11 +78,19 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, 200)
         self.assertIn("Content-Security-Policy", r.headers)
         html = await r.text()
-        self.assertIn('/app.js?v=6', html)
-        self.assertIn('/styles.css?v=4', html)
+        self.assertIn('/app.js?v=7', html)
+        self.assertIn('/styles.css?v=5', html)
         self.assertIn('id="account-name"', html)
         self.assertIn('id="workspace-notice"', html)
         self.assertIn('id="exit-game-dialog"', html)
+        source = await (await self.client.get("/app.js?v=7")).text()
+        self.assertIn("/grimoire-game.js?v=3", source)
+        self.assertEqual(source.count("/grimoire-game.css?v=5"), 3)
+        self.assertNotIn("/grimoire-game.js?v=2", source)
+        style = await (await self.client.get("/styles.css?v=5")).text()
+        self.assertIn(".grimoire-keys-actions", style)
+        self.assertNotIn(".grimoire-keys{display:contents}", style)
+        self.assertNotIn(".grimoire-keyboard{display:grid;grid-template-columns:repeat(8", style)
         for path in ["/api/bootstrap", "/api/media/unknown"]:
             r = await self.client.get(path)
             self.assertEqual(r.status, 401)
@@ -273,7 +281,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
                 else:
                     self.assertEqual(response.content_type, "image/png")
                     self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
-        source = await (await self.client.get("/app.js?v=6")).text()
+        source = await (await self.client.get("/app.js?v=7")).text()
         import re
         names = set(re.findall(r'"(activity-[a-z0-9-]+\.webp)"', source))
         legacy = {f"activity-{key}.webp" for key in ("promo", "pole", "meme", "halllist", "hall", "vote")}

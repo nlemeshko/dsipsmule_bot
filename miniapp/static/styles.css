@@ -290,11 +290,13 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
   #game-workspace #main .grimoire-board,#game-workspace #main .grimoire-board.is-six{--tile:clamp(26px,9vw,44px);--gap:3px}
   #game-workspace #main .grimoire-tile{font-size:clamp(19px,6vw,29px)}
   #game-workspace #main .grimoire-message{min-height:23px;margin-top:3px;padding:3px 0}
-  #game-workspace #main .grimoire-keyboard{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:100%;max-width:440px}
-  #game-workspace #main .grimoire-keys{display:contents}
-  #game-workspace #main .grimoire-key{min-height:44px;max-width:none;width:100%;font-size:15px;padding:2px 0}
-  #game-workspace #main .grimoire-key-wide{max-width:none;grid-column:span 4;order:2;font-size:13px}
-  #game-workspace #main .grimoire-key-enter{order:1}
+  /* Keep the site's familiar ЙЦУКЕН rows intact in the Telegram WebView.
+     Twelve keys in the first row need narrow width at 320px; preserve a
+     44px-high touch area and wide, separate Ё/ВВОД/⌫ action buttons. */
+  #game-workspace #main .grimoire-keyboard{--grimoire-key-gap:2px;width:100%;max-width:580px;gap:4px}
+  #game-workspace #main .grimoire-key{min-height:44px;font-size:clamp(12px,3.4vw,16px);padding:2px 0}
+  #game-workspace #main .grimoire-keys-actions{gap:5px}
+  #game-workspace #main .grimoire-key-wide{font-size:13px}
   #game-workspace #main .grimoire-key-tip{margin:7px 0 0}
   #game-workspace #main .alchemy-hero{min-height:0;padding:10px;gap:9px}
   #game-workspace #main .alchemy-hero h1{font-size:35px;margin:4px 0 6px}
@@ -316,7 +318,8 @@ h1,h2,h3,p{margin:0}img{display:block;max-width:100%}
  .topbar{gap:4px}.brand{gap:6px}.account{gap:5px}.account-meta{max-width:86px}
  .account-status{display:block}.account-name{font-size:10px}.avatar{width:32px;height:32px}
  #game-workspace #main .grimoire-board,#game-workspace #main .grimoire-board.is-six{--tile:27px}
- #game-workspace #main .grimoire-key{font-size:13px}
+ #game-workspace #main .grimoire-key{font-size:12px}
+ #game-workspace #main .grimoire-keys-actions .grimoire-key{font-size:13px}
  #game-workspace #main .alchemy-tile{min-height:51px}
 }
 @media(prefers-reduced-motion:reduce){
